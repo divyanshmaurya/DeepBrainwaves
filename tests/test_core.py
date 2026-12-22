@@ -77,6 +77,10 @@ def test_subject_split_is_disjoint_complete_and_fixed():
     assert all((a[k] == b[k]).all() for k in a)
 
 
+def test_width_suffix():
+    assert build("patch32").inp.out_features == 256 and build("patch32w512").inp.out_features == 512
+
+
 @pytest.mark.parametrize("arch", ["patch4", "patch16", "patch32", "unet"])
 def test_models_keep_shape_and_use_time_and_class(arch):
     torch.manual_seed(0)

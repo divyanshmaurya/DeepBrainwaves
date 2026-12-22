@@ -16,13 +16,14 @@ Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESE
 | | Question | Runs |
 |---|---|---|
 | E0 | Does the paper's toy result reproduce? 2-D spiral hidden in 2, 8, 16, 512 dimensions | 4 x 3 targets x 3 seeds |
-| E1 | Patch length 16, 32, 64 at 4-40 Hz | 3 x 3 targets x 3 seeds |
+| E1 | Patch length 4, 16, 32 at 4-40 Hz | 3 x 3 targets x 3 seeds |
 | E2 | Band 4-40, 8-30, 8-13 Hz at patch 32 | 2 more x 3 x 3 |
-| E3 | 1-D U-Net instead of a patch transformer | implemented, not run (time) |
+| E3 | 1-D U-Net instead of a patch transformer | 1 x 3 x 3 |
 | E4 | 5, 10, 25, 50 sampling steps | no extra training |
 | E5 | Can a rank bottleneck alone change the best target? Gaussian subspaces with EEG band dimensions | 3 bands × 6 ranks × 3 targets × 2 variance scalings |
 | E6 | Does the denoising ranking carry through DDIM sampling? | 3 bands × 2 ranks × 3 targets × 2 variance scalings × 4 step counts |
 | E7 | How many directions matter inside a band-limited patch? | 3 bands and a white-noise control × 3 patch lengths |
+| E9 | Does clean prediction recover when tokens are wide enough for the signal? Width 256, 512, 768 | 2 more x 3 x 3 |
 | E8 | Can equally optimal velocity predictors produce different samples? | 60 rank, band and step settings with exact leakage bounds |
 
 Within each training comparison, the targets share one loss (v-loss), network, optimiser, noise range,
@@ -72,8 +73,7 @@ python scripts/run_toy.py --steps 5000        # E0, CPU
 python scripts/run_rank_ablation.py          # E5, CPU, no data download
 python scripts/run_gaussian_followups.py     # E6–E7, CPU, no data download
 python scripts/run_projector_ablation.py     # E8, CPU, no data download
-python scripts/train.py --exp e2 --steps 4000 --batch 64   # E2 and E4; finished runs are skipped
-python scripts/train.py --exp e1 --steps 4000 --batch 64   # E1
+python scripts/train.py --exp e1 e2 e3 e9     # E1-E4 and E9, one GPU; finished runs are skipped
 python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
 ```
 
@@ -101,7 +101,7 @@ results/    one JSON per run: settings, learning curves, metrics at each number 
 | Transformer | 6 blocks, width 256, 4 heads, adaLN-Zero, linear patch embedding |
 | U-Net | base width 48, multipliers 1-2-4, no attention |
 | Diffusion | variance preserving, cosine; signal and noise scales kept >= 0.05; uniform time sampling |
-| Optimiser | AdamW, lr 3e-4, weight decay 0.01, 4,000 steps, batch 64, gradient clipping 1.0, EMA 0.999 |
+| Optimiser | AdamW, lr 3e-4, weight decay 0.01, 5,000 steps, batch 128, gradient clipping 1.0, EMA 0.999 |
 | Sampling | deterministic DDIM, 1,000 trials per run, no guidance |
 
 Training steps, parameter counts, device and run time are stored in every result file.

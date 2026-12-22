@@ -144,5 +144,8 @@ class ToyMLP(nn.Module):
 
 
 def build(arch):
-    """'unet' or 'patchP' with P the patch length in samples."""
-    return UNet1D() if arch == "unet" else PatchTransformer(int(arch.removeprefix("patch")))
+    """'unet', 'patchP' (P = patch length in samples, width 256) or 'patchPwW' (width W)."""
+    if arch == "unet":
+        return UNet1D()
+    patch, _, width = arch.removeprefix("patch").partition("w")
+    return PatchTransformer(int(patch), dim=int(width or 256))

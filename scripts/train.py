@@ -25,9 +25,10 @@ from eegdiff.models import build  # noqa: E402
 
 SEEDS = (0, 1, 2)
 GRID = {  # patch32 / 4-40 is shared by E1 and E2 and trained once
-    "e1": [(f"patch{p}", "4-40") for p in (32, 64, 16)],
+    "e1": [(f"patch{p}", "4-40") for p in (4, 16, 32)],
     "e2": [("patch32", b) for b in ("4-40", "8-13", "8-30")],
     "e3": [("unet", "4-40")],
+    "e9": [("patch32w512", "4-40"), ("patch32w768", "4-40")],
 }
 NFE = (5, 10, 25, 50)
 
@@ -121,7 +122,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", nargs="+", choices=list(GRID), default=[])
     ap.add_argument("--runs", nargs="+", default=[], help="arch:band:target:seed")
-    ap.add_argument("--steps", type=int, default=10000)
+    ap.add_argument("--steps", type=int, default=5000)
     ap.add_argument("--batch", type=int, default=128)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--samples", type=int, default=1000)

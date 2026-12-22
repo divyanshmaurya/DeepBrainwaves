@@ -103,13 +103,19 @@ optimal rank-limited velocity predictor is used at each time.
 
 ## Changes before any full EEG run
 
-- **Computer and size (18:40, 22 December).** The full runs use one Apple M1 laptop instead of a Colab GPU: 4,000 steps at
-  batch 64 instead of 10,000 at 128. Patch length 4 and the U-Net (E3) run at about 3 steps per second there, too
-  slow for the deadline. E1 therefore uses patch lengths 16, 32 and 64, and E3 is dropped, so H3 is not tested.
-- **Order:** E2 first (3 bands, all seeds), then patch 64, then patch 16.
+- **Settings, fixed 22 December, 18:40.** 5,000 steps at batch 128 on a Colab A100, for every run. We first planned
+  to use a laptop with smaller patches dropped, and stopped after one run when the A100 became available.
 - **Link to E5-E6.** The Gaussian theory gives H2 a sharper form that E2 can test: clean should win on every
   metric in the 8-13 Hz band, while at 4-40 Hz velocity may match the in-band signal better although it leaks more.
 
 - Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint
   sets of real training trials). In a 200-step code check, real validation against real test subjects scored
   0.98, because the classifier recognised the people, so the metric could not show generation errors.
+- **E9, width ablation, added at the same time.** Before writing it we had seen only clean-prediction pilots at
+  4-40 Hz: three 500-step speed tests and one 4,000-step laptop run (patch 32). In the pilots, clean prediction at
+  patch 32 stopped improving early. E7 suggests a reason: 99 % of a 32-sample patch's energy needs about 20 temporal
+  directions at 4-40 Hz, so about 20 x 22 channels = 440 numbers per token, more than the width of 256. At
+  8-30 Hz it is about 308, at 8-13 Hz about 132, and for patches of 16 samples about 242. **H9:** clean prediction
+  is limited by whether the *signal* fits through the token width. It should improve sharply when the width rises
+  from 256 to 512 and 768 at 4-40 Hz, and do well at width 256 when the signal fits (8-13 Hz, patch 16, patch 4).
+  Noise needs all 704 numbers, so eps should gain less at 512 than at 768.
