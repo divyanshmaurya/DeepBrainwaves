@@ -66,7 +66,9 @@ def nn_distance(A, B):
 
 
 def evaluate(Xs, ys, Xr, yr, Xtrain, band):
+    """Metrics against real held-out trials (Xr, yr). Detectability is the exception: it compares with training
+    trials, because a classifier separates any two groups of *people*, which would hide generation errors."""
     P = project(Xs, band)
     return dict(oob=out_of_band_fraction(Xs, band), variance=float(Xs.var()), inband_variance=float(P.var()),
-                spectral=spectral_distance(P, Xr, band), detect=detectability(P, Xr, band),
+                spectral=spectral_distance(P, Xr, band), detect=detectability(P, Xtrain, band),
                 lat_d=lateralization(P, ys), nn_ratio=nn_distance(P, Xtrain) / nn_distance(Xr, Xtrain))

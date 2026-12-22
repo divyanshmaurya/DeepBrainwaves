@@ -29,3 +29,9 @@ velocity (v), and does the advantage depend on how small that part is?
 ## Changes after seeing results
 
 None yet.
+
+## Changes before any full EEG run
+
+- Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint
+  sets of real training trials). In a 200-step code check, real validation against real test subjects scored
+  0.98, because the classifier recognised the people, so the metric could not show generation errors.

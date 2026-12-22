@@ -190,7 +190,7 @@ def fig_waves(runs, refs):
         return
     rows = [("real", refs["4-40"]["examples"], INK)] + [
         (NAME[t], runs["patch32", "4-40", t, 0]["examples"], COLOR[t]) for t in TARGETS if ("patch32", "4-40", t, 0) in runs]
-    fig, axes = plt.subplots(len(rows), 2, figsize=(7, 1.05 * len(rows) + 0.4), sharex=True, sharey=True)
+    fig, axes = plt.subplots(len(rows), 2, figsize=(7, 1.05 * len(rows) + 0.4), sharex=True, sharey="row")
     for i, (name, ex, c) in enumerate(rows):
         for j in range(2):
             axes[i, j].plot(np.arange(512) / SFREQ, ex[j][0], color=c, lw=0.8)
