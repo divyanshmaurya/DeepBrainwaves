@@ -109,4 +109,5 @@ Training steps, parameter counts, device and run time are stored in every result
 ## Credits
 
 - **Method:** Li & He, 2025. No code from the authors was used.
-- **Coding LLM:** the code, tests and documentation were drafted with Claude (Anthropic) and reviewed by the authors.
+- **Coding LLMs:** Claude (Anthropic) helped write the core library, E0-E4, E9 and the report. Codex (OpenAI) helped
+  write the theory experiments E5-E8. The authors are responsible for the code and results.
