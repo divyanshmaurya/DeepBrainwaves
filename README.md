@@ -23,6 +23,7 @@ Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESE
 | E5 | Can a rank bottleneck alone change the best target? Gaussian subspaces with EEG band dimensions | 3 bands × 6 ranks × 3 targets × 2 variance scalings |
 | E6 | Does the denoising ranking carry through DDIM sampling? | 3 bands × 2 ranks × 3 targets × 2 variance scalings × 4 step counts |
 | E7 | How many directions matter inside a band-limited patch? | 3 bands and a white-noise control × 3 patch lengths |
+| E8 | Can equally optimal velocity predictors produce different samples? | 60 rank, band and step settings with exact leakage bounds |
 
 Within each training comparison, the targets share one loss (v-loss), network, optimiser, noise range,
 batches and starting noise. Only the meaning of the network output changes. E5 uses the same loss and noise
@@ -46,6 +47,12 @@ model. For a 32-sample patch, six directions carry 99% of the temporal energy at
 with 20 at 4–40 Hz. This distinguishes patch-level energy concentration from full-trial occupancy.
 [Method and results](results/e7_patch_geometry.md) · [Numerical results](results/e7_patch_geometry.csv)
 
+**E8 equal-loss predictors.** In the 4–40 Hz surrogate, changing which directions the rank-128
+velocity predictor corrects cuts DDIM leakage by **382×** at 50 evaluations. Both schedules
+minimize exactly the same population denoising loss. The two schedules attain opposite ends of
+an analytic leakage bound. [Proof and results](results/e8_projector_ablation.md) ·
+[Numerical results](results/e8_projector_ablation.csv)
+
 ## Data
 
 [PhysioNet EEG Motor Movement/Imagery](https://physionet.org/content/eegmmidb/1.0.0/): left- and right-fist
@@ -64,6 +71,7 @@ python scripts/preprocess.py          # downloads the data, writes data/physione
 python scripts/run_toy.py --steps 5000        # E0, CPU
 python scripts/run_rank_ablation.py          # E5, CPU, no data download
 python scripts/run_gaussian_followups.py     # E6–E7, CPU, no data download
+python scripts/run_projector_ablation.py     # E8, CPU, no data download
 python scripts/train.py --exp e1 e2 e3        # E1-E4, one GPU; finished runs are skipped
 python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
 ```

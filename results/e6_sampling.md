@@ -61,5 +61,8 @@ The calculation assumes Gaussian data and a new optimal linear map at every nois
 original EEG experiments use trained nonlinear models with shared parameters. E6 gives a
 controlled example of how the sampler and the metric can change the conclusion drawn from E5.
 
+E8 varies the tie-breaking schedule within the unit-in-band velocity model and bounds the leakage
+over all equally optimal linear predictors. [E8 proof and results](e8_projector_ablation.md)
+
 Run `python scripts/run_gaussian_followups.py` to regenerate the CSV and
 `python scripts/make_figures.py` to regenerate the figure.

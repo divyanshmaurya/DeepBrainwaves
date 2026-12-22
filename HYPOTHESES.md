@@ -80,6 +80,27 @@ equal to half the patch length.
 - **H7b:** At patch length 32, narrower bands have lower normalized participation ratio. For
   the 8–13 Hz band this ratio is smaller at length 32 than at length 4.
 
+## E8 follow-up: sampler sensitivity to equally optimal velocity predictors
+
+Added after E6 and E7 and before running E8. Use the E5 unit-in-band Gaussian models and the E6
+DDIM step counts. Keep the population training objective fixed, and change only which equally
+optimal rank-limited velocity predictor is used at each time.
+
+- Compare a fixed projector, a projector that changes only at the final evaluation, and a
+  schedule that balances attenuation among the final surviving directions. Evaluate the shared
+  v-loss, expected leaked energy relative to reference energy, and total relative squared
+  Wasserstein error. Report analytic bounds for all optimal time-varying linear projectors.
+- Use rank 128 as the primary comparison across the three bands. Sweep ranks 32, 64, 128, 192,
+  256 and 384 where the rank is below the number of out-of-band dimensions.
+- **H8a:** The fixed projector attains the upper leakage bound. A schedule that corrects every
+  final surviving direction at every earlier step attains the lower bound when rank is at least
+  half the out-of-band dimension.
+- **H8b:** At 50 evaluations, changing projectors reduces leakage at rank 128 in all three bands
+  at identical population loss. Check whether the intermediate-band comparison to E6 clean
+  prediction reverses for raw samples.
+- **H8c:** In the widest band at rank 128, more DDIM evaluations increase total error for the
+  fixed projector and decrease it for the schedule that attains the lower bound.
+
 ## Changes before any full EEG run
 
 - Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint

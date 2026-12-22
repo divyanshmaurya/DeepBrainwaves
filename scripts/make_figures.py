@@ -194,6 +194,36 @@ def fig_patch_geometry():
     save(fig, "e7_patch_geometry")
 
 
+def fig_projector_ablation():
+    rows = [r for r in read_csv("e8_projector_ablation") if int(r["rank"]) == 128]
+    if not rows:
+        return
+    fig, (left, right) = plt.subplots(1, 2, figsize=(7.3, 3.1))
+    last = {r["band"]: r for r in rows if int(r["steps"]) == 50}
+    wide = sorted((r for r in rows if r["band"] == "4-40"), key=lambda r: int(r["steps"]))
+    steps = [int(r["steps"]) for r in wide]
+    styles = (
+        ("fixed", "Fixed projector", "#6c4b9b", "o"),
+        ("last_switch", "Final switch only", "#ba713b", "s"),
+        ("balanced", "Balanced schedule", "#147d77", "^"),
+    )
+    for policy, label, color, marker in styles:
+        left.plot(ORDERED_BANDS, [float(last[b][f"oob_{policy}"]) for b in ORDERED_BANDS],
+                  label=label, color=color, marker=marker, lw=1.7, ms=5)
+        if policy != "last_switch":  # Both switching schedules attain the lower bound in this band.
+            right.plot(steps, [float(r[f"w2_sq_{policy}"]) for r in wide],
+                       color=color, marker=marker, lw=1.7, ms=5)
+    left.plot(ORDERED_BANDS, [float(last[b]["oob_lower"]) for b in ORDERED_BANDS],
+              label="Lower bound", color=INK2, marker="o", mfc="none", ms=8, ls="none")
+    left.set(title="Leakage at 50 evaluations", xlabel="Band (Hz)",
+             ylabel="Leaked / reference energy", yscale="log")
+    right.set(title="Sample error at 4–40 Hz", xlabel="DDIM evaluations",
+              ylabel="Relative squared W₂", xticks=steps, ylim=(0, None))
+    fig.legend(*left.get_legend_handles_labels(), loc="upper center", ncol=4)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
+    save(fig, "e8_projector_ablation")
+
+
 def fig_sweep(runs, refs, name, xs, key, xlabel, first):
     """Three metrics against one swept setting; `key(x)` gives (arch, band)."""
     if not any(len(values(runs, *key(x), t, "oob")) for x in xs for t in TARGETS):
@@ -311,6 +341,7 @@ if __name__ == "__main__":
     fig_rank_ablation()
     fig_gaussian_sampling()
     fig_patch_geometry()
+    fig_projector_ablation()
     fig_sweep(runs, refs, "e1_patch_length", (4, 16, 32), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
     fig_sweep(runs, refs, "e2_bandwidth", ("4-40", "8-30", "8-13"), lambda b: ("patch32", b), "band (Hz)", "leak")
     fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")
