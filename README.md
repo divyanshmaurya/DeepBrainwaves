@@ -1,6 +1,6 @@
 # Clean, noise or velocity? Prediction targets for diffusion models of band-limited EEG
 
-Deep Learning Project 3, Fall 2026.
+Deep Learning Project 3, Fall 2026. Team: Divyansh Maurya and Akarsh Malik.
 
 A diffusion network can be asked to output the clean signal (x), the noise (eps), or a mix of both, the
 velocity (v). [Li & He, "Back to Basics" (CVPR 2026)](https://arxiv.org/abs/2511.13720) argue that x is the

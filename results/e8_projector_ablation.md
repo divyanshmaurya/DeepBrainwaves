@@ -58,7 +58,7 @@ U × [∏ (q_i / b_i)²]^(h/d)  ≤  expected leaked energy  ≤  U
 - **Lower bound.** Propagate an orthonormal basis for the final surviving subspace backward
   through the transposed intermediate maps. For any orthonormal basis `V` of the current
   `d`-dimensional span, the squared volume multiplier at step `i` is
-  `det(Vᵀ A_i² V)`. The matrix `Vᵀ P_i V` has eigenvalues in `[0, 1]) and at most
+  `det(Vᵀ A_i² V)`. The matrix `Vᵀ P_i V` has eigenvalues in `[0, 1]` and at most
   `h` nonzero eigenvalues. The volume multiplier is therefore at least
   `q_i^(2h) b_i^(2(d − h))`. Factoring the transported basis by thin QR after each
   multiplication shows that these volume bounds multiply. The arithmetic mean of the
