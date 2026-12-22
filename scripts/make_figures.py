@@ -1,4 +1,5 @@
-"""Build every figure (figures/*.png) and the result tables (results/summary.md) from the saved JSON files."""
+"""Build figures and the EEG summary from saved experiment results."""
+import csv
 import json
 import sys
 from collections import defaultdict
@@ -12,7 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from eegdiff.bands import FREQS, occupancy  # noqa: E402
-from eegdiff.config import BANDS, RESULTS, ROOT, SFREQ, TARGETS  # noqa: E402
+from eegdiff.config import BANDS, N_TIMES, RESULTS, ROOT, SFREQ, TARGETS  # noqa: E402
 
 FIG = ROOT / "figures"
 COLOR = {"x": "#257de0", "eps": "#f47230", "v": "#00b894"}
@@ -109,6 +110,36 @@ def fig_toy():
     axes[1].legend()
     fig.tight_layout()
     save(fig, "e0_toy_metrics")
+
+
+def fig_rank_ablation():
+    path = RESULTS / "e5_rank_ablation.csv"
+    if not path.exists():
+        return
+    with path.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    bands = ("8-13", "8-30", "4-40")
+    scales = {"unit_in_band": "Unit in-band variance", "unit_average": "Unit average variance"}
+    fig, axes = plt.subplots(2, 3, figsize=(7.6, 4.8), sharex=True, sharey=True)
+    for i, (scale, label) in enumerate(scales.items()):
+        for j, band in enumerate(bands):
+            ax = axes[i, j]
+            for target in TARGETS:
+                points = sorted((int(r["rank"]), float(r["excess_v_loss"])) for r in rows
+                                if (r["scale"], r["band"], r["target"]) == (scale, band, target))
+                rank, loss = zip(*points)
+                ax.plot(rank, loss, color=COLOR[target], marker=MARK[target], label=NAME[target],
+                        lw=1.6, ms=4, mec="white", mew=0.4)
+            ax.set_yscale("symlog", linthresh=0.01)
+            ax.set(ylim=(-0.004, None), xticks=[32, 128, 256, 384, N_TIMES])
+            if i == 0:
+                k = round(occupancy(BANDS[band]) * N_TIMES)
+                ax.set_title(f"{band} Hz · {k}/{N_TIMES} dimensions")
+        axes[i, 0].set_ylabel(f"{label}\nExcess v-loss")
+    fig.supxlabel("Predictor rank", fontsize=9)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.94))
+    save(fig, "e5_rank_ablation")
 
 
 def fig_sweep(runs, refs, name, xs, key, xlabel, first):
@@ -225,6 +256,7 @@ def table(runs, refs):
 if __name__ == "__main__":
     runs, refs = load()
     fig_toy()
+    fig_rank_ablation()
     fig_sweep(runs, refs, "e1_patch_length", (4, 16, 32), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
     fig_sweep(runs, refs, "e2_bandwidth", ("4-40", "8-30", "8-13"), lambda b: ("patch32", b), "band (Hz)", "leak")
     fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")

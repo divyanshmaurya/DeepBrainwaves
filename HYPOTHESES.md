@@ -30,6 +30,25 @@ velocity (v), and does the advantage depend on how small that part is?
 
 None yet.
 
+## E5 follow-up: rank-limited Gaussian denoising
+
+Added after E0 and before running E5. This is a synthetic follow-up to the bottleneck explanation for
+E0 and the occupancy question in H2. It uses no EEG trials.
+
+- Use a 512-dimensional Gaussian supported on a subspace with the exact dimension of each EEG band.
+  Give every in-band direction variance 1 in the primary analysis. Repeat with variance scaled to
+  give unit average variance across all 512 directions, as in the aligned EEG trials.
+- At each noise level, solve for the best linear predictor of each raw target at ranks 32, 64, 128,
+  256, 384 and 512. Use the experiment's shared v-loss. The primary outcome is population excess
+  v-loss above the full-rank Bayes predictor, averaged over the training time distribution.
+- **H5a:** Clean prediction reaches Bayes risk when the model rank reaches the subspace dimension.
+  Noise prediction requires full ambient rank. All three targets reach the same risk at full rank.
+- **H5b:** At rank 128 under the primary scaling, clean has lower excess loss than velocity for the
+  8–13 Hz subspace. Test whether velocity has lower excess loss for the 4–40 Hz subspace and whether
+  the ordering persists with unit average variance.
+- Check the population calculation at the noise midpoint using paired Gaussian draws and seeds 0, 1
+  and 2. The population result has no seed variation. The Monte Carlo check tests the implementation.
+
 ## Changes before any full EEG run
 
 - Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint
