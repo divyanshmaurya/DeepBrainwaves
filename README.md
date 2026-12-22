@@ -1,0 +1,79 @@
+# Clean, noise or velocity? Prediction targets for diffusion models of band-limited EEG
+
+Deep Learning Project 3, Fall 2026.
+
+A diffusion network can be asked to output the clean signal (x), the noise (eps), or a mix of both, the
+velocity (v). [Li & He, "Back to Basics" (CVPR 2026)](https://arxiv.org/abs/2511.13720) argue that x is the
+right choice when data occupy a small part of a high-dimensional space, because noise does not. Band-pass
+filtered EEG is a clean test of that idea: a signal limited to a frequency band lies in a linear subspace whose
+dimension is known, and changing the band changes it. **Does the best target depend on patch length and on
+how much of the signal space the data fill?**
+
+Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESES.md](HYPOTHESES.md).
+
+## Experiments
+
+| | Question | Runs |
+|---|---|---|
+| E0 | Does the paper's toy result reproduce? 2-D spiral hidden in 2, 8, 16, 512 dimensions | 4 x 3 targets x 3 seeds |
+| E1 | Patch length 4, 16, 32 at 4-40 Hz | 3 x 3 x 3 |
+| E2 | Band 4-40, 8-30, 8-13 Hz at patch 32 | 2 more x 3 x 3 |
+| E3 | 1-D U-Net instead of a patch transformer | 1 x 3 x 3 |
+| E4 | 5, 10, 25, 50 sampling steps | no extra training |
+
+All targets share one loss (v-loss), network, optimiser, noise range, batches and starting noise. Only the
+meaning of the network output changes ([eegdiff/diffusion.py](eegdiff/diffusion.py)).
+
+## Data
+
+[PhysioNet EEG Motor Movement/Imagery](https://physionet.org/content/eegmmidb/1.0.0/): left- and right-fist
+trials, executed and imagined, 22 channels, 4 s at 128 Hz. Subjects not recorded at 160 Hz are skipped and
+trials above 10 SD are dropped. Subjects are split 70/15/15 % into train/validation/test. Each trial is
+band-limited with an FFT mask, then Euclidean-aligned per subject (no labels used).
+
+## Setup and reproduction
+
+Python 3.10 or newer.
+
+```bash
+pip install -r requirements.txt
+python -m pytest tests
+python scripts/preprocess.py          # downloads the data, writes data/physionet.npz (about 0.2 GB)
+python scripts/run_toy.py --steps 5000        # E0, CPU
+python scripts/train.py --exp e1 e2 e3        # E1-E4, one GPU; finished runs are skipped
+python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
+```
+
+On Colab, use [notebooks/run_on_colab.ipynb](notebooks/run_on_colab.ipynb).
+
+## Workflow and adding to the project
+
+Data, training, results and figures are separate steps: `preprocess.py` -> `train.py` -> `results/runs/*.json`
+-> `make_figures.py`. **New to the project? Read [CONTRIBUTING.md](CONTRIBUTING.md).** It explains the workflow,
+the first steps, and how to add an experiment, band, target, model or metric.
+
+## Layout
+
+```
+eegdiff/    bands.py (exact band projection), data.py, alignment.py, diffusion.py, models.py, metrics.py
+scripts/    preprocess.py, run_toy.py (E0), train.py (E1-E4), make_figures.py
+tests/      conversions between targets, sampler, band projection, splits, models, metrics
+results/    one JSON per run: settings, learning curves, metrics at each number of sampling steps
+```
+
+## Model and training settings
+
+| | |
+|---|---|
+| Transformer | 6 blocks, width 256, 4 heads, adaLN-Zero, linear patch embedding |
+| U-Net | base width 48, multipliers 1-2-4, no attention |
+| Diffusion | variance preserving, cosine; signal and noise scales kept >= 0.05; uniform time sampling |
+| Optimiser | AdamW, lr 3e-4, weight decay 0.01, batch 128, gradient clipping 1.0, EMA 0.999 |
+| Sampling | deterministic DDIM, 1,000 trials per run, no guidance |
+
+Training steps, parameter counts, device and run time are stored in every result file.
+
+## Credits
+
+- **Method:** Li & He, 2025. No code from the authors was used.
+- **Coding LLM:** the code, tests and documentation were drafted with Claude (Anthropic) and reviewed by the authors.

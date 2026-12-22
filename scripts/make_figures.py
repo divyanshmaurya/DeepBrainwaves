@@ -1,0 +1,235 @@
+"""Build every figure (figures/*.png) and the result tables (results/summary.md) from the saved JSON files."""
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from eegdiff.bands import FREQS, occupancy  # noqa: E402
+from eegdiff.config import BANDS, RESULTS, ROOT, SFREQ, TARGETS  # noqa: E402
+
+FIG = ROOT / "figures"
+COLOR = {"x": "#257de0", "eps": "#f47230", "v": "#00b894"}
+MARK = {"x": "o", "eps": "s", "v": "^"}
+NAME = {"x": "clean (x)", "eps": "noise (ε)", "v": "velocity (v)"}
+INK, INK2, GRID = "#191919", "#666666", "#e7e7e7"
+plt.rcParams.update({"font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2,
+                     "ytick.color": INK2, "text.color": INK, "axes.titlesize": 9, "axes.titlelocation": "left",
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
+                     "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False, "savefig.dpi": 200,
+                     "savefig.bbox": "tight"})
+
+
+def load():
+    runs, refs = {}, {}
+    for f in sorted((RESULTS / "runs").glob("*.json")):
+        r = json.loads(f.read_text())
+        if f.name.startswith("reference_"):
+            refs[r["band"]] = r
+        else:
+            runs[r["arch"], r["band"], r["target"], r["seed"]] = r
+    return runs, refs
+
+
+def values(runs, arch, band, target, metric, nfe=50, part="test"):
+    out = []
+    for (a, b, t, _), r in sorted(runs.items()):
+        if (a, b, t) == (arch, band, target):
+            m = r["metrics"][str(nfe)].get(part)
+            if m is not None:
+                out.append(leak(m, band) if metric == "leak" else m[metric])
+    return np.array(out)
+
+
+def leak(m, band):
+    """Leaked energy per out-of-band dimension, in units of the data's variance per dimension."""
+    return m["variance"] * m["oob"] / (1 - occupancy(BANDS[band]))
+
+
+def lines(ax, xs, get, log=False):
+    """Mean line over seeds, with every seed as a faint marker."""
+    for t in TARGETS:
+        pts = [(i, get(x, t)) for i, x in enumerate(xs)]
+        pts = [(i, v) for i, v in pts if len(v)]
+        if not pts:
+            continue
+        ax.plot([i for i, _ in pts], [v.mean() for _, v in pts], color=COLOR[t], marker=MARK[t], lw=2, ms=6,
+                mec="white", mew=1, label=NAME[t], zorder=3)
+        for i, v in pts:
+            ax.scatter([i] * len(v), v, color=COLOR[t], marker=MARK[t], s=10, alpha=0.45, lw=0, zorder=2)
+    ax.set_xticks(range(len(xs)), [str(x) for x in xs])
+    ax.margins(x=0.1)
+    if log:
+        ax.set_yscale("log")
+    else:
+        ax.set_ylim(bottom=0)
+
+
+def floor(ax, y, text="real vs real"):
+    ax.axhline(y, color=INK2, lw=1, ls=(0, (4, 3)), zorder=1)
+    ax.annotate(text, (1, y), xycoords=("axes fraction", "data"), ha="right", va="bottom", fontsize=7, color=INK2)
+
+
+def save(fig, name):
+    FIG.mkdir(exist_ok=True)
+    fig.savefig(FIG / f"{name}.png")
+    plt.close(fig)
+    print("figures/" + name + ".png")
+
+
+def fig_toy():
+    toy = [json.loads(f.read_text()) for f in sorted((RESULTS / "toy").glob("*.json"))]
+    if not toy:
+        return
+    dims = sorted({r["D"] for r in toy})
+    fig, axes = plt.subplots(3, len(dims), figsize=(1.5 * len(dims), 4.7), sharex=True, sharey=True)
+    for i, t in enumerate(TARGETS):
+        for j, D in enumerate(dims):
+            ax = axes[i, j]
+            for r in toy:
+                if (r["D"], r["target"], r["seed"]) == (D, t, 0):
+                    ax.scatter(*np.array(r["points"]).T, s=1.5, color=COLOR[t], lw=0)
+            ax.set(xlim=(-2.8, 2.8), ylim=(-2.8, 2.8), xticks=[], yticks=[], aspect="equal")
+            if i == 0:
+                ax.set_title(f"D = {D}")
+        axes[i, 0].set_ylabel(NAME[t], color=INK)
+    save(fig, "e0_toy_samples")
+    fig, axes = plt.subplots(1, 2, figsize=(6.4, 2.4))
+    for ax, k, title in ((axes[0], "sw1", "Distance to real data in the 2-D plane"),
+                         (axes[1], "off_plane", "Share of energy off the plane")):
+        lines(ax, dims, lambda D, t: np.array([r[k] for r in toy if (r["D"], r["target"]) == (D, t)]), log=k == "sw1")
+        ax.set(title=title, xlabel="observed dimension D")
+    floor(axes[0], np.mean([r["sw1_floor"] for r in toy]))
+    axes[1].legend()
+    fig.tight_layout()
+    save(fig, "e0_toy_metrics")
+
+
+def fig_sweep(runs, refs, name, xs, key, xlabel, first):
+    """Three metrics against one swept setting; `key(x)` gives (arch, band)."""
+    if not any(len(values(runs, *key(x), t, "oob")) for x in xs for t in TARGETS):
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.5))
+    titles = {"oob": "Energy outside the band", "leak": "Leak per out-of-band dimension",
+              "spectral": "Spectral distance, in band", "detect": "Detectability, in band"}
+    for ax, m in zip(axes, (first, "spectral", "detect")):
+        lines(ax, xs, lambda x, t: values(runs, *key(x), t, m), log=m in ("oob", "leak"))
+        ax.set(title=titles[m], xlabel=xlabel)
+    band = {key(x)[1] for x in xs}
+    if len(band) == 1 and (ref := refs.get(band.pop())):
+        floor(axes[1], ref["metrics"]["spectral"])
+        floor(axes[2], ref["metrics"]["detect"])
+    axes[2].set_ylim(0.45, 1.02)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.09))
+    fig.tight_layout()
+    save(fig, name)
+
+
+def fig_steps(runs):
+    if not runs:
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.5))
+    for ax, m, title in zip(axes, ("oob", "spectral", "detect"),
+                            ("Energy outside the band", "Spectral distance, in band", "Detectability, in band")):
+        lines(ax, (5, 10, 25, 50), lambda n, t: values(runs, "patch32", "4-40", t, m, n), log=m == "oob")
+        ax.set(title=title, xlabel="sampling steps")
+    axes[2].set_ylim(0.45, 1.02)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.09))
+    fig.tight_layout()
+    save(fig, "e4_sampling_steps")
+
+
+def fig_curves(runs):
+    archs = [a for a in ("patch4", "patch16", "patch32", "unet") if any(k[0] == a for k in runs)]
+    if not archs:
+        return
+    fig, axes = plt.subplots(1, len(archs), figsize=(1.95 * len(archs) + 0.6, 2.5), sharey=True, squeeze=False)
+    for ax, arch in zip(axes[0], archs):
+        for t in TARGETS:
+            c = [r["curve"] for k, r in runs.items() if k[:3] == (arch, "4-40", t)]
+            if c:
+                st = [p["step"] / 1000 for p in c[0]]
+                ax.plot(st, np.mean([[p["val"] for p in q] for q in c], 0), color=COLOR[t], lw=2, label=NAME[t])
+                ax.plot(st, np.mean([[p["train"] for p in q] for q in c], 0), color=COLOR[t], lw=1, ls=":")
+        ax.set(title=arch, xlabel="training steps (thousands)", yscale="log")
+    axes[0, 0].set_ylabel("v-loss (solid: validation)")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.09))
+    fig.tight_layout()
+    save(fig, "learning_curves")
+
+
+def fig_spectra(runs, refs):
+    bands = [b for b in ("4-40", "8-30", "8-13") if b in refs and ("patch32", b, "x", 0) in runs]
+    if not bands:
+        return
+    fig, axes = plt.subplots(1, len(bands), figsize=(2.5 * len(bands), 2.6), sharey=True, squeeze=False)
+    for ax, b in zip(axes[0], bands):
+        ax.axvspan(*BANDS[b], color=GRID, alpha=0.6, lw=0)
+        real = np.maximum(refs[b]["psd"], 1e-3)
+        real[(FREQS < BANDS[b][0]) | (FREQS > BANDS[b][1])] = np.nan
+        ax.plot(FREQS, real, color=INK, lw=2, label="real (test subjects)")
+        for t in TARGETS:
+            if r := runs.get(("patch32", b, t, 0)):
+                ax.plot(FREQS[1:], r["psd"][1:], color=COLOR[t], lw=1.2, label=NAME[t])
+        ax.set(title=f"{b} Hz", xlabel="frequency (Hz)", yscale="log")
+        ax.grid(axis="x", visible=False)
+    axes[0, 0].set_ylabel("mean power")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.09))
+    fig.tight_layout()
+    save(fig, "spectra")
+
+
+def fig_waves(runs, refs):
+    if "4-40" not in refs or ("patch32", "4-40", "x", 0) not in runs:
+        return
+    rows = [("real", refs["4-40"]["examples"], INK)] + [
+        (NAME[t], runs["patch32", "4-40", t, 0]["examples"], COLOR[t]) for t in TARGETS if ("patch32", "4-40", t, 0) in runs]
+    fig, axes = plt.subplots(len(rows), 2, figsize=(7, 1.05 * len(rows) + 0.4), sharex=True, sharey=True)
+    for i, (name, ex, c) in enumerate(rows):
+        for j in range(2):
+            axes[i, j].plot(np.arange(512) / SFREQ, ex[j][0], color=c, lw=0.8)
+        axes[i, 0].set_ylabel(name, color=INK, fontsize=8)
+    for j in range(2):
+        axes[0, j].set_title(f"channel C3, example {j + 1}")
+        axes[-1, j].set_xlabel("time after cue (s)")
+    fig.tight_layout()
+    save(fig, "example_trials")
+
+
+def table(runs, refs):
+    cols = ["oob", "leak", "spectral", "detect", "lat_d", "nn_ratio"]
+    out = ["# Results on test subjects, 50 sampling steps", "", "Mean over seeds [min, max].", "",
+           "| arch | band | target | seeds | " + " | ".join(cols) + " |", "|" + "---|" * (4 + len(cols))]
+    groups = defaultdict(int)
+    for a, b, t, _ in runs:
+        groups[a, b, t] += 1
+    for (a, b, t), n in sorted(groups.items()):
+        v = [values(runs, a, b, t, c) for c in cols]
+        out.append(f"| {a} | {b} | {t} | {n} | " + " | ".join(
+            f"{x.mean():.3g} [{x.min():.3g}, {x.max():.3g}]" if len(x) else "failed" for x in v) + " |")
+    out += ["", "Real validation subjects against real test subjects (best achievable values):", "",
+            "| band | " + " | ".join(c for c in cols if c != "leak") + " | trials train/val/test |", "|" + "---|" * (len(cols) + 1)]
+    for b, r in refs.items():
+        out.append(f"| {b} | " + " | ".join(f"{r['metrics'][c]:.3g}" for c in cols if c != "leak") +
+                   f" | {r['n']['train']}/{r['n']['val']}/{r['n']['test']} |")
+    (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
+    print("results/summary.md")
+
+
+if __name__ == "__main__":
+    runs, refs = load()
+    fig_toy()
+    fig_sweep(runs, refs, "e1_patch_length", (4, 16, 32), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
+    fig_sweep(runs, refs, "e2_bandwidth", ("4-40", "8-30", "8-13"), lambda b: ("patch32", b), "band (Hz)", "leak")
+    fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")
+    fig_steps(runs)
+    fig_curves(runs)
+    fig_spectra(runs, refs)
+    fig_waves(runs, refs)
+    table(runs, refs)

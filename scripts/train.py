@@ -125,14 +125,16 @@ if __name__ == "__main__":
     ap.add_argument("--nfe", type=int, nargs="+", default=list(NFE))
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     ap.add_argument("--device", default=device())
+    ap.add_argument("--shard", default="0/1", help="i/n: do every n-th run, starting at i (parallel processes)")
     ap.add_argument("--out", type=Path, default=RESULTS / "runs")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     # Seed is the outer loop: an interrupted session still leaves complete comparisons.
     todo = [(a, b, t, s) for s in args.seeds for e in args.exp for a, b in GRID[e] for t in TARGETS]
     todo += [(a, b, t, int(s)) for a, b, t, s in (r.split(":") for r in args.runs)]
+    i, n = map(int, args.shard.split("/"))
     cache = {}
-    for arch, band, target, seed in todo:
+    for arch, band, target, seed in todo[i::n]:
         f = args.out / f"{arch}_{band}_{target}_s{seed}.json"
         if f.exists():
             continue
