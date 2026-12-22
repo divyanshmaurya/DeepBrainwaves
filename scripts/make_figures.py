@@ -259,7 +259,7 @@ def fig_steps(runs):
 
 
 def fig_curves(runs):
-    archs = [a for a in ("patch4", "patch16", "patch32", "unet") if any(k[0] == a for k in runs)]
+    archs = [a for a in ("patch16", "patch32", "patch64", "unet") if any(k[0] == a for k in runs)]
     if not archs:
         return
     fig, axes = plt.subplots(1, len(archs), figsize=(1.95 * len(archs) + 0.6, 2.5), sharey=True, squeeze=False)
@@ -342,7 +342,7 @@ if __name__ == "__main__":
     fig_gaussian_sampling()
     fig_patch_geometry()
     fig_projector_ablation()
-    fig_sweep(runs, refs, "e1_patch_length", (4, 16, 32), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
+    fig_sweep(runs, refs, "e1_patch_length", (16, 32, 64), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
     fig_sweep(runs, refs, "e2_bandwidth", ("4-40", "8-30", "8-13"), lambda b: ("patch32", b), "band (Hz)", "leak")
     fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")
     fig_steps(runs)

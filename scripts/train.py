@@ -24,9 +24,9 @@ from eegdiff.metrics import detectability, evaluate, power  # noqa: E402
 from eegdiff.models import build  # noqa: E402
 
 SEEDS = (0, 1, 2)
-GRID = {  # patch32 / 4-40 is shared by E1 and E2
-    "e1": [(f"patch{p}", "4-40") for p in (32, 16, 4)],
-    "e2": [("patch32", b) for b in ("8-13", "8-30")],
+GRID = {  # patch32 / 4-40 is shared by E1 and E2 and trained once
+    "e1": [(f"patch{p}", "4-40") for p in (32, 64, 16)],
+    "e2": [("patch32", b) for b in ("4-40", "8-13", "8-30")],
     "e3": [("unet", "4-40")],
 }
 NFE = (5, 10, 25, 50)
@@ -145,6 +145,7 @@ if __name__ == "__main__":
             d = load_band(band)
             p = np.random.default_rng(0).permutation(len(d["val"][1]))
             d["val_shuffled"] = (d["val"][0][p], d["val"][1][p])
-            reference(band, d, args.out / f"reference_{band}.json")
+            if not (ref := args.out / f"reference_{band}.json").exists():
+                reference(band, d, ref)
             cache = {band: d} if args.device != "cuda" else {**cache, band: d}
         run(arch, band, target, seed, cache[band], args, f)

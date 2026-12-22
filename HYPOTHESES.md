@@ -103,6 +103,13 @@ optimal rank-limited velocity predictor is used at each time.
 
 ## Changes before any full EEG run
 
+- **Computer and size (18:40, 22 December).** The full runs use one Apple M1 laptop instead of a Colab GPU: 4,000 steps at
+  batch 64 instead of 10,000 at 128. Patch length 4 and the U-Net (E3) run at about 3 steps per second there, too
+  slow for the deadline. E1 therefore uses patch lengths 16, 32 and 64, and E3 is dropped, so H3 is not tested.
+- **Order:** E2 first (3 bands, all seeds), then patch 64, then patch 16.
+- **Link to E5-E6.** The Gaussian theory gives H2 a sharper form that E2 can test: clean should win on every
+  metric in the 8-13 Hz band, while at 4-40 Hz velocity may match the in-band signal better although it leaks more.
+
 - Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint
   sets of real training trials). In a 200-step code check, real validation against real test subjects scored
   0.98, because the classifier recognised the people, so the metric could not show generation errors.
