@@ -49,6 +49,37 @@ E0 and the occupancy question in H2. It uses no EEG trials.
 - Check the population calculation at the noise midpoint using paired Gaussian draws and seeds 0, 1
   and 2. The population result has no seed variation. The Monte Carlo check tests the implementation.
 
+## E6 follow-up: sample quality under the same rank bottleneck
+
+Added after E5 and before running E6. Use the E5 population predictors at ranks 128 and 512, both
+variance scalings, and all three bands. Use the same DDIM time grid and standard Gaussian
+initialization as E4, at 5, 10, 25 and 50 evaluations. Propagate the final sample distribution
+exactly. Verify the calculation against the repository sampler.
+
+- At 50 evaluations, compare squared Gaussian Wasserstein distance divided by reference energy.
+  Report the contribution from in-band covariance error and the contribution from out-of-band
+  energy. Repeat the comparison after final projection onto the known band. Inspect both
+  contributions across the E4 step counts.
+- **H6a:** At full rank all targets produce the same distribution, and in-band error is smaller at
+  50 evaluations than at 5. Rank-128 clean prediction matches the full-rank sample distribution
+  when the signal dimension is at most 128.
+- **H6b:** For the widest band under unit in-band variance, velocity has lower in-band error than
+  clean prediction at rank 128. Test whether its advantage survives when out-of-band energy
+  is included and under the unit-average variance scaling.
+
+## E7 follow-up: geometry of local EEG patches
+
+Added before running E7. Restrict the full-trial orthogonal band projector to contiguous patches of
+length 4, 16 and 32. Treat it as the covariance of band-projected white noise and compare its
+eigenvalues with white noise. Report exact rank, participation ratio divided by patch length,
+and the number of components retaining 99% of signal energy. Also report energy lost by a rank
+equal to half the patch length.
+
+- **H7a:** Every tested patch is algebraically full rank, including the narrowest band. Global
+  occupancy therefore does not give the fraction of patch directions that are exactly empty.
+- **H7b:** At patch length 32, narrower bands have lower normalized participation ratio. For
+  the 8–13 Hz band this ratio is smaller at length 32 than at length 4.
+
 ## Changes before any full EEG run
 
 - Detectability now compares generated trials with trials of the *training* subjects (reference: two disjoint

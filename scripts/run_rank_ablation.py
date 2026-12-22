@@ -9,10 +9,9 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from scipy.integrate import quad_vec  # noqa: E402
 
-from eegdiff.bands import occupancy  # noqa: E402
-from eegdiff.config import BANDS, N_TIMES, RESULTS, TARGETS  # noqa: E402
+from eegdiff.config import N_TIMES, RESULTS, TARGETS  # noqa: E402
 from eegdiff.diffusion import T_MAX, T_MIN, coeffs, to_v  # noqa: E402
-from eegdiff.rank_ablation import excess_at_ranks, oracle_terms  # noqa: E402
+from eegdiff.rank_ablation import band_variances, excess_at_ranks, oracle_terms  # noqa: E402
 
 RANKS = (32, 64, 128, 256, 384, N_TIMES)
 SEEDS = (0, 1, 2)
@@ -56,18 +55,15 @@ def rows():
         rng = torch.Generator().manual_seed(seed)
         signal, noise = torch.randn(2, MC_DRAWS, N_TIMES, generator=rng, dtype=torch.float64)
         pairs.append((signal, noise))
-    for scale in ("unit_in_band", "unit_average"):
-        for band, hz in BANDS.items():
-            k = round(N_TIMES * occupancy(hz))
-            variance = np.zeros(N_TIMES)
-            variance[:k] = 1 if scale == "unit_in_band" else N_TIMES / k
-            for target in TARGETS:
-                exact = expected_excess(variance, target, RANKS)
-                midpoint, estimates = midpoint_check(variance, target, RANKS, pairs)
-                for i, rank in enumerate(RANKS):
-                    yield dict(scale=scale, band=band, band_dimension=k, rank=rank, target=target,
-                               excess_v_loss=exact[i], midpoint_excess=midpoint[i],
-                               **{f"midpoint_seed_{seed}": estimates[j, i] for j, seed in enumerate(SEEDS)})
+    for scale, band, variance in band_variances():
+        k = np.count_nonzero(variance)
+        for target in TARGETS:
+            exact = expected_excess(variance, target, RANKS)
+            midpoint, estimates = midpoint_check(variance, target, RANKS, pairs)
+            for i, rank in enumerate(RANKS):
+                yield dict(scale=scale, band=band, band_dimension=k, rank=rank, target=target,
+                           excess_v_loss=exact[i], midpoint_excess=midpoint[i],
+                           **{f"midpoint_seed_{seed}": estimates[j, i] for j, seed in enumerate(SEEDS)})
 
 
 if __name__ == "__main__":

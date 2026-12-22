@@ -21,6 +21,8 @@ Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESE
 | E3 | 1-D U-Net instead of a patch transformer | 1 x 3 x 3 |
 | E4 | 5, 10, 25, 50 sampling steps | no extra training |
 | E5 | Can a rank bottleneck alone change the best target? Gaussian subspaces with EEG band dimensions | 3 bands × 6 ranks × 3 targets × 2 variance scalings |
+| E6 | Does the denoising ranking carry through DDIM sampling? | 3 bands × 2 ranks × 3 targets × 2 variance scalings × 4 step counts |
+| E7 | How many directions matter inside a band-limited patch? | 3 bands and a white-noise control × 3 patch lengths |
 
 Within each training comparison, the targets share one loss (v-loss), network, optimiser, noise range,
 batches and starting noise. Only the meaning of the network output changes. E5 uses the same loss and noise
@@ -33,6 +35,16 @@ schedule. [Target conversions](eegdiff/diffusion.py)
 subspace. This reversal holds under both variance scalings. The result applies to population
 denoising with a linear rank constraint. E1–E4 test sample quality on EEG.
 [Method and results](results/e5_rank_ablation.md) · [Numerical results](results/e5_rank_ablation.csv)
+
+**E6 synthetic sampling.** At rank 128 and 50 DDIM evaluations, velocity is closer to the raw
+reference distribution in the widest band, even though clean prediction has zero leakage.
+In the intermediate band, final band projection reverses the clean-versus-velocity ranking.
+[Method and results](results/e6_sampling.md) · [Numerical results](results/e6_sampling.csv)
+
+**E7 local patch geometry.** All tested patches are full rank in the band-projected white-noise
+model. For a 32-sample patch, six directions carry 99% of the temporal energy at 8–13 Hz, compared
+with 20 at 4–40 Hz. This distinguishes patch-level energy concentration from full-trial occupancy.
+[Method and results](results/e7_patch_geometry.md) · [Numerical results](results/e7_patch_geometry.csv)
 
 ## Data
 
@@ -51,6 +63,7 @@ python -m pytest tests
 python scripts/preprocess.py          # downloads the data, writes data/physionet.npz (about 0.2 GB)
 python scripts/run_toy.py --steps 5000        # E0, CPU
 python scripts/run_rank_ablation.py          # E5, CPU, no data download
+python scripts/run_gaussian_followups.py     # E6–E7, CPU, no data download
 python scripts/train.py --exp e1 e2 e3        # E1-E4, one GPU; finished runs are skipped
 python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
 ```
@@ -67,7 +80,7 @@ the first steps, and how to add an experiment, band, target, model or metric.
 
 ```
 eegdiff/    bands.py (exact band projection), data.py, alignment.py, diffusion.py, models.py, metrics.py
-scripts/    preprocess.py, run_toy.py (E0), train.py (E1-E4), run_rank_ablation.py (E5), make_figures.py
+scripts/    preprocessing, training, synthetic experiments, figure generation
 tests/      conversions between targets, sampler, band projection, splits, models, metrics
 results/    one JSON per run: settings, learning curves, metrics at each number of sampling steps
 ```

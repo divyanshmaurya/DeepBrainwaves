@@ -74,5 +74,8 @@ parameters across noise levels, use multichannel signals, and generate trials th
 sampling. The denoising result gives a mechanism for a target-by-capacity interaction. EEG leakage
 and sample quality remain questions for E1–E4.
 
+E6 propagates these Gaussian predictors through DDIM. E7 measures how global band support translates
+to local patch geometry. [E6 sampling](e6_sampling.md) · [E7 patch geometry](e7_patch_geometry.md)
+
 From the repository root, run `python scripts/run_rank_ablation.py` to regenerate the CSV and
 `python scripts/make_figures.py` to regenerate the figure.

@@ -33,3 +33,17 @@ def out_of_band_fraction(X, band):
     X = np.asarray(X, dtype=np.float64)
     total = (X ** 2).sum()
     return float(((X - project(X, band)) ** 2).sum() / total)
+
+
+def patch_spectrum(length, band):
+    """Eigenvalues of the band projector restricted to a contiguous patch, largest first."""
+    if not 1 <= length <= N_TIMES:
+        raise ValueError("patch length must be between 1 and the trial length")
+    freq = np.abs(np.fft.fftfreq(N_TIMES, 1 / SFREQ))
+    active = np.flatnonzero((freq >= band[0]) & (freq <= band[1]))
+    # A partial Fourier basis is a factor of the patch covariance. SVD avoids
+    # subtracting nearly equal numbers when the smallest eigenvalues approach zero.
+    phase = np.outer(np.arange(length), active) * (2j * np.pi / N_TIMES)
+    basis = np.exp(phase) / np.sqrt(N_TIMES)
+    eigenvalues = np.linalg.svd(basis, compute_uv=False)**2
+    return np.pad(eigenvalues, (0, length - len(eigenvalues)))

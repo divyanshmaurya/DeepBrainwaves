@@ -20,6 +20,8 @@ COLOR = {"x": "#257de0", "eps": "#f47230", "v": "#00b894"}
 MARK = {"x": "o", "eps": "s", "v": "^"}
 NAME = {"x": "clean (x)", "eps": "noise (ε)", "v": "velocity (v)"}
 INK, INK2, GRID = "#191919", "#666666", "#e7e7e7"
+ORDERED_BANDS = ("8-13", "8-30", "4-40")
+VARIANCE_SCALINGS = {"unit_in_band": "Unit in-band variance", "unit_average": "Unit average variance"}
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2,
                      "ytick.color": INK2, "text.color": INK, "axes.titlesize": 9, "axes.titlelocation": "left",
                      "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
@@ -84,6 +86,14 @@ def save(fig, name):
     print("figures/" + name + ".png")
 
 
+def read_csv(name):
+    path = RESULTS / f"{name}.csv"
+    if not path.exists():
+        return []
+    with path.open(newline="") as f:
+        return list(csv.DictReader(f))
+
+
 def fig_toy():
     toy = [json.loads(f.read_text()) for f in sorted((RESULTS / "toy").glob("*.json"))]
     if not toy:
@@ -113,16 +123,12 @@ def fig_toy():
 
 
 def fig_rank_ablation():
-    path = RESULTS / "e5_rank_ablation.csv"
-    if not path.exists():
+    rows = read_csv("e5_rank_ablation")
+    if not rows:
         return
-    with path.open(newline="") as f:
-        rows = list(csv.DictReader(f))
-    bands = ("8-13", "8-30", "4-40")
-    scales = {"unit_in_band": "Unit in-band variance", "unit_average": "Unit average variance"}
     fig, axes = plt.subplots(2, 3, figsize=(7.6, 4.8), sharex=True, sharey=True)
-    for i, (scale, label) in enumerate(scales.items()):
-        for j, band in enumerate(bands):
+    for i, (scale, label) in enumerate(VARIANCE_SCALINGS.items()):
+        for j, band in enumerate(ORDERED_BANDS):
             ax = axes[i, j]
             for target in TARGETS:
                 points = sorted((int(r["rank"]), float(r["excess_v_loss"])) for r in rows
@@ -140,6 +146,52 @@ def fig_rank_ablation():
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3)
     fig.tight_layout(rect=(0, 0.03, 1, 0.94))
     save(fig, "e5_rank_ablation")
+
+
+def fig_gaussian_sampling():
+    rows = read_csv("e6_sampling")
+    if not rows:
+        return
+    values = {(r["scale"], r["band"], int(r["rank"]), r["target"]): r
+              for r in rows if int(r["steps"]) == 50}
+    bands = ORDERED_BANDS
+    fig, axes = plt.subplots(2, 2, figsize=(6.8, 4.7), sharex=True, sharey=True)
+    metrics = {"relative_w2_sq": "Raw samples", "inband_w2_sq": "After band projection"}
+    for i, (scale, label) in enumerate(VARIANCE_SCALINGS.items()):
+        for j, (metric, title) in enumerate(metrics.items()):
+            ax = axes[i, j]
+            for target in TARGETS:
+                ys = [float(values[scale, b, 128, target][metric]) for b in bands]
+                ax.plot(bands, ys, color=COLOR[target], marker=MARK[target], lw=1.7, label=NAME[target])
+            baseline = [float(values[scale, b, N_TIMES, "x"][metric]) for b in bands]
+            ax.plot(bands, baseline, ls="--", lw=1, color=INK2, label="Full rank")
+            ax.set_yscale("log")
+            ax.margins(x=0.14)
+            if i == 0:
+                ax.set_title(title)
+        axes[i, 0].set_ylabel(f"{label}\nRelative squared W₂")
+    fig.supxlabel("Band (Hz)", fontsize=9)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=4)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.94))
+    save(fig, "e6_sampling")
+
+
+def fig_patch_geometry():
+    rows = read_csv("e7_patch_geometry")
+    if not rows:
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(6.4, 2.7))
+    metrics = {"effective_rank_fraction": "Effective rank / patch length", "rank_for_99pct": "Rank for 99% of energy"}
+    for ax, (metric, label) in zip(axes, metrics.items()):
+        for band, color in zip((*ORDERED_BANDS, "white"), (*COLOR.values(), INK2)):
+            pts = sorted((int(r["patch_length"]), float(r[metric])) for r in rows if r["band"] == band)
+            lengths, ys = zip(*pts)
+            ax.plot(lengths, ys, color=color, marker="o", lw=1.7, ms=4,
+                    label="White noise" if band == "white" else f"{band} Hz")
+        ax.set(xlabel="Patch length (samples)", title=label, xticks=lengths, ylim=(0, None))
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=4)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
+    save(fig, "e7_patch_geometry")
 
 
 def fig_sweep(runs, refs, name, xs, key, xlabel, first):
@@ -257,6 +309,8 @@ if __name__ == "__main__":
     runs, refs = load()
     fig_toy()
     fig_rank_ablation()
+    fig_gaussian_sampling()
+    fig_patch_geometry()
     fig_sweep(runs, refs, "e1_patch_length", (4, 16, 32), lambda p: (f"patch{p}", "4-40"), "patch length (samples)", "oob")
     fig_sweep(runs, refs, "e2_bandwidth", ("4-40", "8-30", "8-13"), lambda b: ("patch32", b), "band (Hz)", "leak")
     fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")
