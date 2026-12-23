@@ -113,3 +113,20 @@ def test_metrics_separate_good_from_bad_samples():
     y = np.arange(300) % 2
     noisy = evaluate(same + 0.5 * rng.standard_normal(same.shape), y, real, y, make(300), band)
     assert noisy["oob"] > 0.2 and band_mask(band).sum() == 89
+
+
+def test_decoding_accuracy_finds_class_signal_and_ignores_scale():
+    from eegdiff.metrics import decoding_accuracy
+    rng = np.random.default_rng(0)
+    t = np.arange(512) / 128
+
+    def trials(n, scale=1.0):
+        y = np.arange(n) % 2
+        X = rng.normal(size=(n, 22, 512))
+        X[:, 7] += 2 * (y == 0)[:, None] * np.sin(2 * np.pi * 12 * t)   # 12 Hz rhythm at C3 for class 0
+        X[:, 11] += 2 * (y == 1)[:, None] * np.sin(2 * np.pi * 12 * t)  # and at C4 for class 1
+        return (scale * X).astype(np.float32), y
+
+    (Xa, ya), (Xb, yb) = trials(200, scale=50.0), trials(200)
+    assert decoding_accuracy(Xa, ya, Xb, yb) > 0.95
+    assert abs(decoding_accuracy(Xa, rng.permutation(ya), Xb, yb) - 0.5) < 0.15

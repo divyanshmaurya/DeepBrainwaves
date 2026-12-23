@@ -4,13 +4,15 @@
 it answers a separate question: is the in-band part right once leakage outside the band is removed?
 """
 import numpy as np
+from scipy.linalg import eigh
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .bands import FREQS, band_mask, out_of_band_fraction, project
-from .config import CHANNELS
+from .config import BANDS, CHANNELS
 
 C3, C4 = CHANNELS.index("C3"), CHANNELS.index("C4")
 
@@ -55,6 +57,25 @@ def lateralization(X, y):
     return float((b.mean() - a.mean()) / np.sqrt((a.var() + b.var()) / 2 + 1e-12))
 
 
+def decoding_accuracy(Xa, ya, Xb, yb, n_filters=6):
+    """Left- versus right-fist accuracy on (Xb, yb) of a standard decoder trained on (Xa, ya).
+
+    Common spatial patterns on 8-30 Hz signals, then linear discriminant analysis on log variances. Every trial
+    is scaled to unit power first, so the overall amplitude of generated trials does not matter.
+    """
+    def cov(X):
+        X = project(X, BANDS["8-30"]).astype(np.float64)
+        C = np.einsum("nct,ndt->ncd", X, X)
+        return C / (np.trace(C, axis1=1, axis2=2)[:, None, None] + 1e-12)
+
+    Ca, Cb = cov(Xa), cov(Xb)
+    C0, C1 = Ca[ya == 0].mean(0), Ca[ya == 1].mean(0)
+    _, W = eigh(C0, C0 + C1 + 1e-9 * np.eye(len(C0)))
+    W = W[:, np.r_[:n_filters // 2, -(n_filters // 2):0]]
+    feats = lambda C: np.log(np.einsum("cf,ncd,df->nf", W, C, W) + 1e-12)  # noqa: E731
+    return float(LinearDiscriminantAnalysis().fit(feats(Ca), ya).score(feats(Cb), yb))
+
+
 def _unit(X):
     X = X.reshape(len(X), -1)
     return X / (np.linalg.norm(X, axis=1, keepdims=True) + 1e-12)
@@ -66,9 +87,10 @@ def nn_distance(A, B):
 
 
 def evaluate(Xs, ys, Xr, yr, Xtrain, band):
-    """Metrics against real held-out trials (Xr, yr). Detectability is the exception: it compares with training
-    trials, because a classifier separates any two groups of *people*, which would hide generation errors."""
+    """Metrics against real held-out trials (Xr, yr). `decode` trains a decoder on the samples and tests it on
+    these real trials. Detectability is the exception: it compares with training trials, because a classifier separates any two groups of *people*, which would hide generation errors."""
     P = project(Xs, band)
     return dict(oob=out_of_band_fraction(Xs, band), variance=float(Xs.var()), inband_variance=float(P.var()),
                 spectral=spectral_distance(P, Xr, band), detect=detectability(P, Xtrain, band),
-                lat_d=lateralization(P, ys), nn_ratio=nn_distance(P, Xtrain) / nn_distance(Xr, Xtrain))
+                lat_d=lateralization(P, ys), decode=decoding_accuracy(P, ys, Xr, yr),
+                nn_ratio=nn_distance(P, Xtrain) / nn_distance(Xr, Xtrain))

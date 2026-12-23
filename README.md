@@ -28,6 +28,8 @@ Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESE
 | E9 | Does clean prediction recover when tokens are wide enough for the signal? Width 256, 512, 768 | 2 more x 3 x 3 |
 | E8 | Can equally optimal velocity predictors produce different samples? | 60 rank, band and step settings with exact leakage bounds |
 | E10 | Do patch covariance and token width alone predict the measured losses? | no extra training; added after seeing E1-E9 |
+| E11 | Do the conclusions hold with four times longer training (20,000 steps)? | patch 32, widths 256 and 768, 3 targets, up to 3 seeds |
+| E12 | Can a standard motor-imagery decoder learn from the generated trials? | the E11 models; no extra training |
 
 Within each training comparison, the targets share one loss (v-loss), network, optimiser, noise range,
 batches and starting noise. Only the meaning of the network output changes. E5 uses the same loss and noise

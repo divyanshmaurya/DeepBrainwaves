@@ -134,3 +134,19 @@ optimal rank-limited velocity predictor is used at each time.
 **E10, added after seeing E1-E9.** The noise losses at patch 16 / width 256 and patch 32 / width 512 were almost equal, and
 both have 73 % of the numbers they need. E10 computes the smallest possible extra loss from the patch covariance and the width.
 It has no parameter fitted to the models, but it was derived after seeing the results, so it is an explanation and not a test.
+
+## E11 and E12: longer training and a decoding test
+
+Written on 22 December at 20:40, after E1-E10 and before either experiment was run. Both use patch 32 at 4-40 Hz with
+token widths 256 and 768, the three targets, 20,000 steps instead of 5,000, and otherwise the settings of E1.
+Seeds 0, 1, 2 in that order; if time runs out we report the seeds that finished and say so.
+
+- **H11 (longer training).** The limits in E10 come from the width, not from training length. So at width 256 the
+  validation loss of noise prediction stays above 8.6 and that of clean prediction above 2.4 (the E10 floors), and the
+  order of the targets in the results table does not change: at width 256 clean prediction leaks least and velocity
+  has the lowest spectral distance; at width 768 velocity is best on leakage, spectral distance and detectability.
+- **E12 (decoding).** A standard left- versus right-fist decoder (common spatial patterns, 8-30 Hz, linear discriminant
+  analysis) is trained on the 1,000 generated trials of a run and tested on real test subjects. Trained on 1,000 real
+  training trials it scores 0.617 (four random subsets: 0.616 to 0.645; all 6,238 trials: 0.634; shuffled labels: 0.476).
+  **H12:** noise prediction at width 256 gives chance (0.5); velocity at width 768 is highest and within 0.03 of the
+  real-data value. Differences below about 0.03 are within the noise of this test.

@@ -20,7 +20,7 @@ import torch  # noqa: E402
 from eegdiff.config import BANDS, N_TIMES, RESULTS, TARGETS  # noqa: E402
 from eegdiff.data import load_band  # noqa: E402
 from eegdiff.diffusion import T_MAX, T_MIN, sample, v_loss  # noqa: E402
-from eegdiff.metrics import detectability, evaluate, power  # noqa: E402
+from eegdiff.metrics import decoding_accuracy, detectability, evaluate, power  # noqa: E402
 from eegdiff.models import build  # noqa: E402
 
 SEEDS = (0, 1, 2)
@@ -108,10 +108,13 @@ def run(arch, band, target, seed, data, args, out):
 
 def reference(band, data, out):
     """Real-vs-real values of every metric: validation subjects stand in for generated samples."""
-    (Xv, yv), (Xt, yt), Xtr = data["val"], data["test"], data["train"][0]
+    (Xv, yv), (Xt, yt), (Xtr, ytr) = data["val"], data["test"], data["train"]
     m = evaluate(Xv, yv, Xt, yt, Xtr, BANDS[band])
     p = np.random.default_rng(0).permutation(len(Xtr))[:2000]  # real vs real: disjoint trials, same subjects
     m["detect"] = detectability(Xtr[p[:1000]], Xtr[p[1000:]], BANDS[band])
+    # decoder trained on as many real training trials as a run generates, and on all of them
+    m["decode"] = decoding_accuracy(Xtr[p[:1000]], ytr[p[:1000]], Xt, yt)
+    m["decode_all_train"] = decoding_accuracy(Xtr, ytr, Xt, yt)
     out.write_text(json.dumps(dict(band=band, n={k: len(data[k][1]) for k in ("train", "val", "test")},
                                    metrics=m,
                                    psd=power(Xt).mean((0, 1)).tolist(),
