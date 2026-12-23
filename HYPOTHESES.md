@@ -137,7 +137,7 @@ It has no parameter fitted to the models, but it was derived after seeing the re
 
 ## E11 and E12: longer training and a decoding test
 
-Written on 22 December at 20:40, after E1-E10 and before either experiment was run. Both use patch 32 at 4-40 Hz with
+Written on 22 December at 20:33, after E1-E10 and before either experiment was run. Both use patch 32 at 4-40 Hz with
 token widths 256 and 768, the three targets, 20,000 steps instead of 5,000, and otherwise the settings of E1.
 Seeds 0, 1, 2 in that order; if time runs out we report the seeds that finished and say so.
 
@@ -150,3 +150,12 @@ Seeds 0, 1, 2 in that order; if time runs out we report the seeds that finished 
   training trials it scores 0.617 (four random subsets: 0.616 to 0.645; all 6,238 trials: 0.634; shuffled labels: 0.476).
   **H12:** noise prediction at width 256 gives chance (0.5); velocity at width 768 is highest and within 0.03 of the
   real-data value. Differences below about 0.03 are within the noise of this test.
+
+### Outcomes of E11 and E12 (3 seeds, test subjects, 50 sampling steps)
+
+- **H11: supported at width 256, not at width 768.** Losses at width 256: noise 8.69, clean 2.83, both above the floors. Clean
+  still leaks least and velocity still has the lowest spectral distance (noise now leaks a smaller share than velocity). At width 768 velocity keeps the lowest leakage and spectral distance, but noise
+  prediction has the best detectability (0.862 against 0.910). Clean prediction overfits (validation loss 0.70 near step 8,000, 0.73 at the end).
+- **H12: first part supported, second not.** Noise prediction at width 256 is at chance (0.505). At width 768 velocity (0.635) is within
+  0.03 of real data but not highest: clean 0.639, noise 0.635.
+- This weakens the note under H9: velocity's clear lead at width 768 holds after 5,000 steps, not after 20,000.

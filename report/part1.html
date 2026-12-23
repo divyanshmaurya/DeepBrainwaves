@@ -25,7 +25,8 @@ table { border-collapse: collapse; margin: 0 auto; font-size: 8pt; line-height: 
 .cap { text-align: center; text-indent: 0; font-size: 8pt; line-height: 1.2; hyphens: none; } .cap span { font-variant: small-caps; }
 .note { font-size: 8pt; line-height: 1.15; text-indent: 0; margin-top: 3pt; }
 th { font-weight: normal; font-style: italic; text-align: left; border-bottom: 0.5px solid #000; } td, th { padding: 1px 5px; }
-.wide td, .wide th { padding: 1.5px 9px; }
+.wide td, .wide th { padding: 1.5px 6px; }
+.pm { font-size: 6.5pt; color: #333; padding-left: 1px; }
 td.n, th.n { text-align: right; } th.g { text-align: center; }
 ul { margin: 2pt 0; padding-left: 14pt; } li { text-align: justify; hyphens: auto; } li b { font-weight: normal; font-style: italic; }
 .eq { text-align: center; margin: 4pt 0; }
@@ -40,10 +41,10 @@ a { color: inherit; text-decoration: none; }
 <p class="code">Deep Learning, Project 3, Fall 2026 &nbsp;|&nbsp; Code: <a href="https://github.com/divyanshmaurya/DeepBrainwaves">https://github.com/divyanshmaurya/DeepBrainwaves</a></p>
 <div class="cols">
 <p class="abs"><i>Abstract</i>—Recent work argues that diffusion models should predict the clean signal, because data fill few dimensions of signal space and noise fills all of them.
-We test this on EEG from a brain-computer interface (BCI) dataset, where a band-pass filter fixes the dimension of the data exactly. Across 72 training runs that differ in patch length, frequency band, network width
+We test this on EEG from a brain-computer interface (BCI) dataset, where a band-pass filter fixes the dimension of the data exactly. Across 90 training runs that differ in patch length, frequency band, network width
 and architecture, no target is always best. What matters is whether the quantity a target needs fits through the network's tokens. With narrow tokens, clean prediction leaks least outside the band but loses
-real signal at 4–40 Hz, and noise prediction fails. With tokens wider than a patch, noise prediction recovers and velocity is best. A calculation from the
-covariance of the data and the token width, with one fitted constant per band, closely matches the measured losses.</p>
+real signal at 4–40 Hz, and noise prediction fails. With tokens wider than a patch, all three targets work, and velocity learns fastest and leaks least. A calculation from the
+covariance of the data and the token width, with one fitted constant per band, closely matches the measured losses. Four times more training does not remove the limits.</p>
 <p class="terms"><i>Index Terms</i>—brain-computer interfaces, diffusion models, prediction target, electroencephalography, generative models, representation bottleneck</p>
 <h2>I. Introduction</h2>
 <p>A diffusion model learns to undo noise. Its network can be asked for the clean signal (<i>x</i>), for the noise that was
@@ -58,8 +59,7 @@ we choose its dimension by choosing the band: 4–40 Hz fills 57% of the dimensi
 <p class="center"><b>Does the best prediction target depend on patch length and on how much of the signal space the data fill,
 and does the width of the network explain why?</b></p>
 <p><b>Findings.</b> (1) The toy result of [1] reproduces. (2) On EEG the answer depends on the setting: clean prediction leaks least only with long patches and narrow tokens, and velocity leaks ten times less
-than clean prediction with short patches. (3) Token width explains the training losses: clean prediction needs room for the signal, noise prediction needs room for the whole patch. (4) Once the transformer's tokens are wider than a patch, velocity is best on leakage,
-spectrum and detectability. (5) No model is realistic yet: a linear classifier still tells every model's samples from real trials with at least 91% accuracy.</p>
+than clean prediction with short patches. (3) Token width explains the training losses: clean prediction needs room for the signal, noise prediction needs room for the whole patch. (4) Once the transformer's tokens are wider than a patch, velocity is best after short training. With four times more training all targets work, and the ranking depends on the metric. The limits of narrow tokens stay. (5) No model is realistic yet: a linear classifier still tells every model's samples from real trials with at least 85% accuracy.</p>
 <h2>II. Related Work</h2>
 <p><b>Prediction targets.</b> DDPM [2] predicts noise. Salimans and Ho [3] introduced velocity to keep few-step sampling stable, and Karras
 et al. [4] combined clean and noise prediction through noise-dependent scaling. These works treat the choice mainly as one of
@@ -87,14 +87,32 @@ channels by Euclidean alignment [11], which uses no labels and keeps the band.</
 <h3>C. Networks and training</h3>
 <p>The main network is a one-dimensional version of the transformer in [1]. A token is a patch of <i>P</i> consecutive samples of all 22 channels, embedded
 linearly into width 256, followed by six blocks with adaLN-Zero conditioning [12] on time and class. There is no skip connection from input to output, so everything
-the output needs must pass through the tokens. A patch has 22<i>P</i> numbers: 88, 352 and 704 for <i>P</i> = 4, 16 and 32. We also train a convolutional
-U-Net, whose skip connections offer a second route. Every run uses 5,000 steps of AdamW (learning rate 3·10<sup>−4</sup>, batch 128), an
+the output needs must pass through the tokens (Fig. 1). A patch has 22<i>P</i> numbers: 88, 352 and 704 for <i>P</i> = 4, 16 and 32. We also train a convolutional
+U-Net, whose skip connections offer a second route. Unless stated otherwise, a run uses 5,000 steps of AdamW (learning rate 3·10<sup>−4</sup>, batch 128), an
 exponential moving average of 0.999, and seeds 0, 1 and 2.</p>
+<figure><svg viewBox="0 0 336 132" xmlns="http://www.w3.org/2000/svg" style="width:100%" font-family="Helvetica, Arial, sans-serif" font-size="7.5" text-anchor="middle">
+<defs><marker id="ar" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#444"/></marker></defs>
+<rect x="2" y="14" width="50" height="84" fill="#eef1f5" stroke="#444" stroke-width="0.8"/>
+<text x="27" y="50">noisy patch</text><text x="27" y="60">22 × P</text><text x="27" y="70">numbers</text>
+<polygon points="52,14 92,40 92,72 52,98" fill="#f7f7f7" stroke="#999" stroke-width="0.6"/><text x="72" y="59" font-size="6.5">linear</text>
+<rect x="92" y="40" width="34" height="32" fill="#fff3d6" stroke="#444" stroke-width="0.8"/><text x="109" y="54">token</text><text x="109" y="64">width w</text>
+<line x1="126" y1="56" x2="137" y2="56" stroke="#444" stroke-width="0.8" marker-end="url(#ar)"/>
+<rect x="138" y="40" width="48" height="32" fill="#fff" stroke="#444" stroke-width="0.8"/><text x="162" y="54" font-size="7">6 transformer</text><text x="162" y="64" font-size="7">blocks</text>
+<line x1="186" y1="56" x2="197" y2="56" stroke="#444" stroke-width="0.8" marker-end="url(#ar)"/>
+<rect x="198" y="40" width="34" height="32" fill="#fff3d6" stroke="#444" stroke-width="0.8"/><text x="215" y="54">token</text><text x="215" y="64">width w</text>
+<polygon points="232,40 272,14 272,98 232,72" fill="#f7f7f7" stroke="#999" stroke-width="0.6"/><text x="252" y="59" font-size="6.5">linear</text>
+<rect x="272" y="14" width="62" height="84" fill="#eef1f5" stroke="#444" stroke-width="0.8"/>
+<text x="303" y="40">output</text><text x="303" y="50">22 × P numbers,</text><text x="303" y="60">read as</text>
+<text x="303" y="72"><tspan fill="#257de0" font-weight="bold">x</tspan>, <tspan fill="#f47230" font-weight="bold">ε</tspan> or <tspan fill="#00b894" font-weight="bold">v</tspan></text>
+<text x="303" y="86" font-size="6.5">then converted to v</text>
+<text x="168" y="113" font-size="7.5">P = 32, w = 256: the output holds 704 numbers, but only 256 pass through.</text>
+<text x="168" y="124" font-size="7.5"><tspan fill="#257de0" font-weight="bold">x</tspan> needs about 407 (4–40 Hz) or 112 (8–13 Hz); <tspan fill="#f47230" font-weight="bold">ε</tspan> needs all 704.</text>
+</svg><figcaption>Fig. 1. The patch transformer. Every output must pass through tokens of width <i>w</i>. With long patches a token is narrower than the patch, so what the chosen target needs may not fit.</figcaption></figure>
 <h3>D. Metrics</h3>
 <p>The <b>primary metric</b> is the share of generated energy outside the band, which is zero for real trials. White noise would score 43% at 4–40 Hz and 92% at 8–13 Hz, so
 comparisons between bands use leaked energy per out-of-band dimension. All other metrics are computed <i>after</i> removing the leaked energy, so
 they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins) and
-<b>detectability</b> (accuracy of a linear classifier separating generated from real training-subject trials; 0.5 is ideal). We also
+<b>detectability</b> (accuracy of a linear classifier separating generated from real training-subject trials; 0.5 is ideal). <b>Decoding accuracy</b>, used for the longer runs, trains a standard left/right-fist decoder (common spatial patterns [13] and linear discriminant analysis, 8–30 Hz) on generated trials and tests it on real test subjects. We also
 track the left–right difference between electrodes C3 and C4, and the distance to the nearest training trial as a check for copying. Each run generates 1,000 trials.</p>
 <p>We wrote the hypotheses and metrics down before the EEG runs and logged later changes (<code>HYPOTHESES.md</code>). With three seeds we
 call a difference clear only if the seed ranges do not overlap.</p>

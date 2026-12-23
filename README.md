@@ -41,8 +41,9 @@ Report: [report/report.pdf](report/report.pdf). All numbers: [results/summary.md
 
 **Which target is best depends on whether its output fits through the token width.** At patch 32 and width 256, clean
 prediction leaks least but loses in-band signal at 4-40 Hz, and noise prediction fails. At width 768, more than the 704
-numbers in a patch, noise prediction recovers and velocity is best (0.2 % of its energy outside the band, against 5.6 %
-for clean prediction). A calculation from the patch covariance and the width alone (E10) matches these losses closely.
+numbers in a patch, noise prediction recovers and velocity is best after 5,000 steps. With 20,000 steps (E11) the narrow
+limits stay, but at width 768 all three targets work and the ranking depends on the metric
+([results/summary_long.md](results/summary_long.md)). A calculation from the patch covariance and the width alone (E10) matches these losses closely.
 Result files are rounded to six digits and keep example trials only for a few runs.
 
 ![Measured and predicted losses](figures/e10_width_theory.png)
@@ -89,6 +90,8 @@ python scripts/run_rank_ablation.py          # E5, CPU, no data download
 python scripts/run_gaussian_followups.py     # E6–E7, CPU, no data download
 python scripts/run_projector_ablation.py     # E8, CPU, no data download
 python scripts/train.py --exp e1 e2 e3 e9     # E1-E4 and E9, 5.6 h of runs, 1.5 h in 4 processes on an A100; finished runs are skipped
+python scripts/train.py --steps 20000 --out results/long \
+    --runs patch32:4-40:{x,eps,v}:{0,1,2} patch32w768:4-40:{x,eps,v}:{0,1,2}   # E11-E12 (bash brace expansion)
 python scripts/run_width_theory.py    # E10, CPU, needs the data and the finished runs
 python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
 ```
@@ -125,5 +128,5 @@ Training steps, parameter counts, device and run time are stored in every result
 ## Credits
 
 - **Method:** Li & He, 2025. No code from the authors was used.
-- **Coding LLMs:** Claude (Anthropic) helped write the core library, E0-E4, E9, E10 and the report. Codex (OpenAI) helped
+- **Coding LLMs:** Claude (Anthropic) helped write the core library, E0-E4, E9-E12 and the report. Codex (OpenAI) helped
   write the theory experiments E5-E8. The authors are responsible for the code and results.

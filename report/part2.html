@@ -1,10 +1,10 @@
 <h2>IV. Results</h2>
 <h3>A. The toy result reproduces (E0)</h3>
 <p>Following [1], we hide a two-dimensional spiral in <i>D</i> dimensions with a random orthogonal map and train a five-layer, 256-unit ReLU network
-for 5,000 steps. All targets draw the spiral at <i>D</i> = 2. Only clean prediction still does at <i>D</i> = 512 (Fig. 1). There, its distance to real data within the spiral's plane
+for 5,000 steps. All targets draw the spiral at <i>D</i> = 2. Only clean prediction still does at <i>D</i> = 512 (Fig. 2). There, its distance to real data within the spiral's plane
 is 0.026, close to the 0.02 between two real samples, against 0.18 for velocity and 13.9 for noise. Over 99% of the energy of the velocity and noise samples lies outside the plane. The
 order holds for all three seeds.</p>
-<figure><img src="../figures/e0_toy_samples.png"><figcaption>Fig. 1. Toy experiment, seed 0: samples projected onto the true plane.
+<figure><img src="../figures/e0_toy_samples.png"><figcaption>Fig. 2. Toy experiment, seed 0: samples projected onto the true plane.
 Only clean prediction survives at <i>D</i> = 512. Noise samples at 512 fall mostly outside the plotted area.</figcaption></figure>
 <h3>B. What a rank limit predicts (E5–E8)</h3>
 <p>Before turning to EEG we ask what limited width alone should do. Take Gaussian signals that fill <i>k</i> of 512 dimensions, with <i>k</i> = 42, 178 and 290 as in our

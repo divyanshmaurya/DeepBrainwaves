@@ -4,10 +4,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from mktable import table
+from mktable import table, table_long
 
 here = Path(__file__).resolve().parent
 html = "".join((here / f"part{i}.html").read_text() for i in range(1, 5)).replace("<!--TABLE2-->", table())
+if "<!--TABLE4-->" in html:
+    html = html.replace("<!--TABLE4-->", table_long())
 (here / "report.html").write_text(html)
 chrome = next((c for c in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome"), shutil.which("chromium")) if c and Path(c).exists()), None)

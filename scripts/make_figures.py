@@ -29,9 +29,9 @@ plt.rcParams.update({"font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": 
                      "savefig.bbox": "tight"})
 
 
-def load():
+def load(folder="runs"):
     runs, refs = {}, {}
-    for f in sorted((RESULTS / "runs").glob("*.json")):
+    for f in sorted((RESULTS / folder).glob("*.json")):
         r = json.loads(f.read_text())
         if f.name.startswith("reference_"):
             refs[r["band"]] = r
@@ -293,6 +293,36 @@ def fig_width_theory():
     save(fig, "e10_width_theory")
 
 
+def fig_long(long):
+    """E11: validation loss over 20,000 steps, with the floors that E10 calculates from the token width."""
+    path = RESULTS / "e10_width_theory.csv"
+    if not long or not path.exists():
+        return
+    rows = [r for r in csv.DictReader(open(path)) if r["band"] == "4-40"]
+    base = min(float(r["measured_loss"]) - float(r["predicted_excess"]) for r in rows)
+    fig, axes = plt.subplots(1, 2, figsize=(3.6, 2.2))
+    for ax, arch in zip(axes, ("patch32", "patch32w768")):
+        for t in TARGETS:
+            c = [r["curve"] for (a, _, tt, _), r in sorted(long.items()) if (a, tt) == (arch, t)]
+            if not c:
+                continue
+            st = np.array([p["step"] for p in c[0]]) / 1000
+            for q in c:
+                ax.plot(st, [p["val"] for p in q], color=COLOR[t], lw=0.6, alpha=0.4)
+            ax.plot(st, np.mean([[p["val"] for p in q] for q in c], 0), color=COLOR[t], lw=1.8, label=NAME[t])
+            floor_ = base + float(next(r["predicted_excess"] for r in rows if (r["arch"], r["target"]) == (arch, t)))
+            ax.axhline(floor_, color=COLOR[t], lw=0.9, ls=(0, (2, 2)))
+        ax.axvline(5, color=INK2, lw=0.7, ls=":")
+        ax.set(title=f"width {256 if arch == 'patch32' else 768}", yscale="log" if arch == "patch32" else "linear")
+    axes[1].set_ylim(0.68, 0.8)
+    axes[0].set_ylabel("validation v-loss")
+    fig.supxlabel("training steps (thousands)", fontsize=9, color=INK2)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.08), fontsize=7.5,
+               handlelength=1.2, columnspacing=1.0)
+    fig.tight_layout()
+    save(fig, "e11_long_training")
+
+
 def fig_steps(runs):
     if not runs:
         return
@@ -361,9 +391,9 @@ def fig_waves(runs, refs):
     save(fig, "example_trials")
 
 
-def table(runs, refs):
-    cols = ["oob", "leak", "spectral", "detect", "lat_d", "nn_ratio"]
-    out = ["# Results on test subjects, 50 sampling steps", "", "Mean over seeds [min, max].", "",
+def table(runs, refs, name="summary", title="Results on test subjects, 50 sampling steps"):
+    cols = ["oob", "leak", "spectral", "detect", "lat_d", "nn_ratio"] + (["decode"] if name != "summary" else [])
+    out = ["# " + title, "", "Mean over seeds [min, max].", "",
            "| arch | band | target | seeds | " + " | ".join(cols) + " |", "|" + "---|" * (4 + len(cols))]
     groups = defaultdict(int)
     for a, b, t, _ in runs:
@@ -377,8 +407,8 @@ def table(runs, refs):
     for b, r in refs.items():
         out.append(f"| {b} | " + " | ".join(f"{r['metrics'][c]:.3g}" for c in cols if c != "leak") +
                    f" | {r['n']['train']}/{r['n']['val']}/{r['n']['test']} |")
-    (RESULTS / "summary.md").write_text("\n".join(out) + "\n")
-    print("results/summary.md")
+    (RESULTS / f"{name}.md").write_text("\n".join(out) + "\n")
+    print(f"results/{name}.md")
 
 
 if __name__ == "__main__":
@@ -400,3 +430,7 @@ if __name__ == "__main__":
     fig_spectra(runs, refs)
     fig_waves(runs, refs)
     table(runs, refs)
+    long, long_refs = load("long")
+    if long:
+        fig_long(long)
+        table(long, long_refs, "summary_long", "E11-E12: 20,000 training steps, test subjects, 50 sampling steps")
