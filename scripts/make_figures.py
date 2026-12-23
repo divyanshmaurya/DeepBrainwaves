@@ -99,7 +99,7 @@ def fig_toy():
     if not toy:
         return
     dims = sorted({r["D"] for r in toy})
-    fig, axes = plt.subplots(3, len(dims), figsize=(1.5 * len(dims), 4.7), sharex=True, sharey=True)
+    fig, axes = plt.subplots(3, len(dims), figsize=(1.0 * len(dims), 3.1), sharex=True, sharey=True)
     for i, t in enumerate(TARGETS):
         for j, D in enumerate(dims):
             ax = axes[i, j]
@@ -352,14 +352,11 @@ def fig_waves(runs, refs):
         return
     rows = [("real", refs["4-40"]["examples"], INK)] + [
         (NAME[t], runs["patch32", "4-40", t, 0]["examples"], COLOR[t]) for t in TARGETS if ("patch32", "4-40", t, 0) in runs]
-    fig, axes = plt.subplots(len(rows), 2, figsize=(7, 1.05 * len(rows) + 0.4), sharex=True, sharey="row")
-    for i, (name, ex, c) in enumerate(rows):
-        for j in range(2):
-            axes[i, j].plot(np.arange(512) / SFREQ, ex[j][0], color=c, lw=0.8)
-        axes[i, 0].set_ylabel(name, color=INK, fontsize=8)
-    for j in range(2):
-        axes[0, j].set_title(f"channel C3, example {j + 1}")
-        axes[-1, j].set_xlabel("time after cue (s)")
+    fig, axes = plt.subplots(len(rows), 1, figsize=(3.6, 0.62 * len(rows) + 0.4), sharex=True)
+    for ax, (name, ex, c) in zip(axes, rows):
+        ax.plot(np.arange(512) / SFREQ, ex[0][0], color=c, lw=0.7)
+        ax.set_ylabel(name, color=INK, fontsize=8)
+    axes[-1].set_xlabel("time after cue (s)")
     fig.tight_layout()
     save(fig, "example_trials")
 

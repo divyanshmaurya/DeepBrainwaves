@@ -1,21 +1,22 @@
-<h2>4. Results</h2>
-<h3>4.1 The toy result reproduces (E0)</h3>
+<h2>IV. Results</h2>
+<h3>A. The toy result reproduces (E0)</h3>
 <p>Following [1], we hide a two-dimensional spiral in <i>D</i> dimensions with a random orthogonal map and train a five-layer, 256-unit ReLU network
-for 5,000 steps. All targets draw the spiral at <i>D</i> = 2. Only clean prediction still does at <i>D</i> = 512 (Figure 1). There, its distance to real data within the spiral's plane
+for 5,000 steps. All targets draw the spiral at <i>D</i> = 2. Only clean prediction still does at <i>D</i> = 512 (Fig. 1). There, its distance to real data within the spiral's plane
 is 0.026, close to the 0.02 between two real samples, against 0.18 for velocity and 13.9 for noise. Over 99% of the energy of the velocity and noise samples lies outside the plane. The
 order holds for all three seeds.</p>
-<figure><img src="../figures/e0_toy_samples.png" style="width:3.5in"><figcaption><b>Figure 1.</b> Toy experiment, seed 0: samples projected onto the true plane.
+<figure><img src="../figures/e0_toy_samples.png"><figcaption>Fig. 1. Toy experiment, seed 0: samples projected onto the true plane.
 Only clean prediction survives at <i>D</i> = 512. Noise samples at 512 fall mostly outside the plotted area.</figcaption></figure>
-<h3>4.2 What a rank limit predicts (E5–E8)</h3>
+<h3>B. What a rank limit predicts (E5–E8)</h3>
 <p>Before turning to EEG we ask what limited width alone should do. Take Gaussian signals that fill <i>k</i> of 512 dimensions, with <i>k</i> = 42, 178 and 290 as in our
 bands, and let the network be the best linear map of rank <i>r</i> at each noise level. The Eckart–Young theorem then gives the exact extra v-loss caused by the
 rank limit, and DDIM can be followed exactly because Gaussians stay Gaussian. Three results matter for EEG.</p>
-<table><caption><b>Table 1.</b> Gaussian theory at rank 128, unit in-band variance. Extra v-loss over the best possible predictor, and sample error (squared Wasserstein distance
-over signal energy, 50 steps) before and after removing out-of-band energy. Bold: better of the two.</caption>
-<tr><th>Band (dimensions)</th><th class="n">Loss, clean</th><th class="n">Loss, velocity</th><th class="n">Raw error, clean</th><th class="n">Raw error, velocity</th><th class="n">In-band, clean</th><th class="n">In-band, velocity</th></tr>
+<div class="tab"><p class="cap">TABLE I<br><span>Gaussian Theory at Rank 128</span></p><table>
+<tr><th rowspan="2">Band (dim.)</th><th colspan="2" class="g">Extra loss</th><th colspan="2" class="g">Raw error</th><th colspan="2" class="g">In-band error</th></tr>
+<tr><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th></tr>
 <tr><td>8–13 Hz (42)</td><td class="n"><b>0</b></td><td class="n">0.334</td><td class="n"><b>0.0005</b></td><td class="n">7.772</td><td class="n">0.0005</td><td class="n">0.0005</td></tr>
 <tr><td>8–30 Hz (178)</td><td class="n">1.225</td><td class="n"><b>0.201</b></td><td class="n"><b>0.281</b></td><td class="n">1.105</td><td class="n">0.281</td><td class="n"><b>0.0005</b></td></tr>
 <tr><td>4–40 Hz (290)</td><td class="n">3.970</td><td class="n"><b>0.092</b></td><td class="n">0.559</td><td class="n"><b>0.310</b></td><td class="n">0.559</td><td class="n"><b>0.0005</b></td></tr></table>
+<p class="note">Unit in-band variance. Extra v-loss over the best possible predictor; sample error is the squared Wasserstein distance over signal energy after 50 steps, before and after removing out-of-band energy. Bold: better of the two.</p></div>
 <ul><li><b>Clean prediction is not always the safe choice.</b> It is perfect when the signal fits in the rank (42 &lt; 128). When it does not fit, clean prediction drops part of the signal, and velocity can win.
 Noise prediction needs the full rank and is worst throughout.</li>
 <li><b>The two targets fail differently.</b> Clean prediction never leaks but loses signal inside the band. Velocity keeps the in-band signal and leaks outside it. A single quality score can hide this,

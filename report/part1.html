@@ -1,35 +1,51 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Clean, noise or velocity? Prediction targets for diffusion models of band-limited EEG</title>
 <style>
-@page { size: letter; margin: 0.8in 0.85in; }
-body { font: 10pt/1.32 "Times New Roman", Times, serif; color: #111; margin: 0; }
-h1 { font: bold 16pt/1.2 Helvetica, Arial, sans-serif; text-align: center; margin: 0 0 6px; }
-h2 { font: bold 11.5pt Helvetica, Arial, sans-serif; margin: 11px 0 3px; break-after: avoid; }
-h3 { font: bold 10pt Helvetica, Arial, sans-serif; margin: 7px 0 2px; break-after: avoid; }
-p { margin: 0 0 5px; text-align: justify; hyphens: auto; }
-.center { text-align: center; }
-.abs { margin: 6px 0.35in 4px; }
-figure { margin: 6px 0; text-align: center; break-inside: avoid; }
-figure img { max-width: 100%; }
-figcaption, caption { font-size: 8.8pt; line-height: 1.22; text-align: left; color: #222; }
-caption { caption-side: top; padding-bottom: 3px; }
-table { border-collapse: collapse; margin: 6px auto; font: 8.4pt/1.3 Helvetica, Arial, sans-serif; break-inside: avoid; border-top: 1px solid #000; border-bottom: 1px solid #000; }
-th { border-bottom: 0.6px solid #000; text-align: left; } td, th { padding: 1.5px 7px; }
-td.n, th.n { text-align: right; }
-ul, ol { margin: 2px 0 5px; padding-left: 18px; } li { margin-bottom: 1.5px; }
-.eq { text-align: center; margin: 3px 0 5px; }
-.refs { font-size: 8.6pt; line-height: 1.2; } .refs li { margin-bottom: 1px; }
-a { color: #1b4f9c; text-decoration: none; }
+/* IEEE conference layout: US Letter, two 3.5 in columns, 10 pt Times */
+@page { size: letter; margin: 0.75in 0.625in 1in; }
+body { font: 10pt/1.15 "Times New Roman", Times, serif; color: #000; margin: 0; }
+h1 { font: 24pt/1.12 "Times New Roman", Times, serif; text-align: center; margin: 0 0 12pt; }
+.authors { display: flex; justify-content: center; gap: 0.9in; text-align: center; font-size: 10pt; line-height: 1.2; margin-bottom: 6pt; }
+.authors b { font-weight: normal; font-size: 11pt; }
+.code { text-align: center; margin: 0 0 14pt; }
+.cols { column-count: 2; column-gap: 0.25in; }
+p { margin: 0; text-indent: 0.14in; text-align: justify; hyphens: auto; orphans: 2; widows: 2; }
+.cols p.n, p.eq, p.center { text-indent: 0; }
+p.abs, p.terms { font: bold 9pt/1.13 "Times New Roman", Times, serif; margin-bottom: 5pt; }
+h2 { font: 10pt "Times New Roman", Times, serif; font-variant: small-caps; text-align: center; margin: 9pt 0 4pt; break-after: avoid; }
+h3 { font: italic 10pt "Times New Roman", Times, serif; margin: 6pt 0 3pt; break-after: avoid; }
+p b { font-weight: normal; font-style: italic; } p b i { font-style: normal; }
+p.abs b, p.terms b { font-weight: bold; } p.center b { font-weight: bold; font-style: normal; } p.center { margin: 4pt 0; text-align: center; }
+figure { margin: 7pt 0 8pt; text-align: center; break-inside: avoid; }
+figure img { width: 100%; display: block; margin: 0 auto; }
+figcaption { font-size: 8pt; line-height: 1.15; text-align: justify; margin-top: 3pt; }
+.wide { column-span: all; margin: 8pt 0 10pt; }
+table { border-collapse: collapse; margin: 0 auto; font-size: 8pt; line-height: 1.25; border-top: 0.8px solid #000; border-bottom: 0.8px solid #000; }
+.tab { break-inside: avoid; margin: 7pt 0 8pt; } .tab.wide { margin: 8pt 0 10pt; }
+.cap { text-align: center; text-indent: 0; font-size: 8pt; line-height: 1.2; hyphens: none; } .cap span { font-variant: small-caps; }
+.note { font-size: 8pt; line-height: 1.15; text-indent: 0; margin-top: 3pt; }
+th { font-weight: normal; font-style: italic; text-align: left; border-bottom: 0.5px solid #000; } td, th { padding: 1px 5px; }
+.wide td, .wide th { padding: 1.5px 9px; }
+td.n, th.n { text-align: right; } th.g { text-align: center; }
+ul { margin: 2pt 0; padding-left: 14pt; } li { text-align: justify; hyphens: auto; } li b { font-weight: normal; font-style: italic; }
+.eq { text-align: center; margin: 4pt 0; }
+code { font-size: 8.5pt; overflow-wrap: anywhere; }
+.refs { font-size: 8pt; line-height: 1.12; list-style: none; padding: 0; margin: 0; counter-reset: r; }
+.refs li { counter-increment: r; padding-left: 20pt; text-indent: -20pt; margin-bottom: 1.5pt; }
+.refs li::before { content: "[" counter(r) "]"; display: inline-block; width: 20pt; text-indent: 0; }
+a { color: inherit; text-decoration: none; }
 </style></head><body>
-<h1>Clean, noise or velocity? Prediction targets for<br>diffusion models of band-limited EEG</h1>
-<p class="center">Divyansh Maurya (dm6602) &nbsp;·&nbsp; Akarsh Malik (am15764)<br>Deep Learning, Project 3, Fall 2026<br>
-Code: <a href="https://github.com/divyanshmaurya/eeg-diffusion-targets">https://github.com/divyanshmaurya/eeg-diffusion-targets</a></p>
-<p class="abs"><b>Abstract.</b> Recent work argues that diffusion models should predict the clean signal, because data fill few dimensions of signal space and noise fills all of them.
+<h1>Clean, Noise or Velocity? Prediction Targets for Diffusion Models of Band-Limited EEG</h1>
+<div class="authors"><div><b>Divyansh Maurya</b><br><i>New York University</i><br>NetID: dm6602</div><div><b>Akarsh Malik</b><br><i>New York University</i><br>NetID: am15764</div></div>
+<p class="code">Deep Learning, Project 3, Fall 2026 &nbsp;|&nbsp; Code: <a href="https://github.com/divyanshmaurya/eeg-diffusion-targets">https://github.com/divyanshmaurya/eeg-diffusion-targets</a></p>
+<div class="cols">
+<p class="abs"><i>Abstract</i>—Recent work argues that diffusion models should predict the clean signal, because data fill few dimensions of signal space and noise fills all of them.
 We test this on EEG, where a band-pass filter fixes the dimension of the data exactly. Across 72 training runs that differ in patch length, frequency band, network width
 and architecture, no target is always best. What matters is whether the quantity a target needs fits through the network's tokens. With narrow tokens, clean prediction leaks least outside the band but loses
 real signal at 4–40 Hz, and noise prediction fails. With tokens wider than a patch, noise prediction recovers and velocity is best. A calculation from the
 covariance of the data and the token width, with one fitted constant per band, closely matches the measured losses.</p>
-<h2>1. Introduction</h2>
+<p class="terms"><i>Index Terms</i>—diffusion models, prediction target, electroencephalography, generative models, representation bottleneck</p>
+<h2>I. Introduction</h2>
 <p>A diffusion model learns to undo noise. Its network can be asked for the clean signal (<i>x</i>), for the noise that was
 added (<i>ε</i>), or for a mix of the two called velocity (<i>v</i>). Given the noisy input, each answer determines the other two,
 so the choice looks like a convention. Li and He [1] argue that it is not. Natural data lie near a low-dimensional manifold and
@@ -44,37 +60,37 @@ and does the width of the network explain why?</b></p>
 <p><b>Findings.</b> (1) The toy result of [1] reproduces. (2) On EEG the answer depends on the setting: clean prediction leaks least only with long patches and narrow tokens, and velocity leaks ten times less
 than clean prediction with short patches. (3) Token width explains the training losses: clean prediction needs room for the signal, noise prediction needs room for the whole patch. (4) Once the transformer's tokens are wider than a patch, velocity is best on leakage,
 spectrum and detectability. (5) No model is realistic yet: a linear classifier still tells every model's samples from real trials with at least 91% accuracy.</p>
-<h2>2. Related work</h2>
+<h2>II. Related Work</h2>
 <p><b>Prediction targets.</b> DDPM [2] predicts noise. Salimans and Ho [3] introduced velocity to keep few-step sampling stable, and Karras
 et al. [4] combined clean and noise prediction through noise-dependent scaling. These works treat the choice mainly as one of
 loss weighting. Li and He [1] separate the space of the network output from the space of the loss and show that, with large
-patches, the output space decides success under every loss they test. Two recent papers study the reason. Jin and Wang [11] derive how the best target depends on the data dimension and note that this dimension is
-usually hard to estimate. Kim [12] shows that a bottleneck of rank <i>m</i> puts a floor of <i>D</i> − <i>m</i> under the error of noise and velocity prediction, and finds that noise errors on images come close to it. We add a data type whose dimension is known and adjustable,
+patches, the output space decides success under every loss they test. Two recent papers study the reason. Jin and Wang [5] derive how the best target depends on the data dimension and note that this dimension is
+usually hard to estimate. Kim [6] shows that a bottleneck of rank <i>m</i> puts a floor of <i>D</i> − <i>m</i> under the error of noise and velocity prediction, and finds that noise errors on images come close to it. We add a data type whose dimension is known and adjustable,
 cases where clean prediction is the one that fails, and a calculation of the losses of all three targets from the measured covariance of real data.</p>
-<p><b>EEG generation.</b> Diffusion models have been used to generate EEG and to learn EEG representations (for example EEGDM [5]). In a brief search we found no study
+<p><b>EEG generation.</b> Diffusion models have been used to generate EEG and to learn EEG representations (for example EEGDM [7]). In a brief search we found no study
 that compares prediction targets on EEG.</p>
-<h2>3. Methods</h2>
-<h3>3.1 One loss, three targets</h3>
+<h2>III. Methods</h2>
+<h3>A. One loss, three targets</h3>
 <p>Noisy inputs are <i>x<sub>t</sub></i> = <i>a x</i><sub>0</sub> + <i>s ε</i> with <i>a</i> = cos(π<i>t</i>/2) and <i>s</i> = sin(π<i>t</i>/2).
 Whatever the network outputs is converted to velocity, <i>v</i> = <i>a ε</i> − <i>s x</i><sub>0</sub>:</p>
 <p class="eq"><i>v̂</i> = (<i>a x<sub>t</sub></i> − <i>x̂</i>)/<i>s</i> &nbsp;&nbsp;for clean, &nbsp;&nbsp;&nbsp;
 <i>v̂</i> = (<i>ε̂</i> − <i>s x<sub>t</sub></i>)/<i>a</i> &nbsp;&nbsp;for noise,</p>
-<p>and the loss is always the mean of |<i>v̂</i> − <i>v</i>|². Time is uniform over the range where <i>a</i> and <i>s</i> are at least 0.05, so both divisions are
+<p class="n">and the loss is always the mean of |<i>v̂</i> − <i>v</i>|². Time is uniform over the range where <i>a</i> and <i>s</i> are at least 0.05, so both divisions are
 exact and no clipping favours a target. Network, optimiser, batches, noise levels and starting noise for sampling are identical across targets.
-Samples come from deterministic DDIM [6] without guidance.</p>
-<h3>3.2 Data</h3>
-<p>We use the PhysioNet Motor Movement/Imagery dataset [7, 8]: trials in which people open and close, or imagine opening and closing, the left or right fist.
+Samples come from deterministic DDIM [8] without guidance.</p>
+<h3>B. Data</h3>
+<p>We use the PhysioNet Motor Movement/Imagery dataset [9], [10]: trials in which people open and close, or imagine opening and closing, the left or right fist.
 We keep 22 channels and 4 s after the cue at 128 Hz, so a trial is 22 × 512. Dropping subjects not recorded at 160 Hz and trials
 above 10 standard deviations leaves 8,917 trials from 106 people. <b>People, not trials, are split</b> into training (74 people, 6,238 trials),
 validation (16; 1,334) and test (16; 1,345). An FFT mask makes each trial exactly band-limited. Each person's trials are then whitened across
-channels by Euclidean alignment [9], which uses no labels and keeps the band.</p>
-<h3>3.3 Networks and training</h3>
+channels by Euclidean alignment [11], which uses no labels and keeps the band.</p>
+<h3>C. Networks and training</h3>
 <p>The main network is a one-dimensional version of the transformer in [1]. A token is a patch of <i>P</i> consecutive samples of all 22 channels, embedded
-linearly into width 256, followed by six blocks with adaLN-Zero conditioning [10] on time and class. There is no skip connection from input to output, so everything
+linearly into width 256, followed by six blocks with adaLN-Zero conditioning [12] on time and class. There is no skip connection from input to output, so everything
 the output needs must pass through the tokens. A patch has 22<i>P</i> numbers: 88, 352 and 704 for <i>P</i> = 4, 16 and 32. We also train a convolutional
 U-Net, whose skip connections offer a second route. Every run uses 5,000 steps of AdamW (learning rate 3·10<sup>−4</sup>, batch 128), an
 exponential moving average of 0.999, and seeds 0, 1 and 2.</p>
-<h3>3.4 Metrics</h3>
+<h3>D. Metrics</h3>
 <p>The <b>primary metric</b> is the share of generated energy outside the band, which is zero for real trials. White noise would score 43% at 4–40 Hz and 92% at 8–13 Hz, so
 comparisons between bands use leaked energy per out-of-band dimension. All other metrics are computed <i>after</i> removing the leaked energy, so
 they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins) and
