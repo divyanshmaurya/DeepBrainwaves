@@ -70,6 +70,7 @@ cases where clean prediction is the one that fails, and a calculation of the los
 <p><b>EEG generation.</b> Diffusion models have been used to generate EEG and to learn EEG representations (for example EEGDM [7]). In a brief search we found no study
 that compares prediction targets on EEG.</p>
 <h2>III. Methods</h2>
+<p><b>Baseline and approach.</b> Our baseline is noise prediction, the standard target of DDPM [2], together with a reproduction of the toy experiment of Li and He [1]. We compare it with clean and velocity prediction under identical settings. Our extension moves the question to band-limited EEG, varies patch length, band, token width and architecture, and calculates the expected losses from the data.</p>
 <h3>A. One loss, three targets</h3>
 <p>Noisy inputs are <i>x<sub>t</sub></i> = <i>a x</i><sub>0</sub> + <i>s ε</i> with <i>a</i> = cos(π<i>t</i>/2) and <i>s</i> = sin(π<i>t</i>/2).
 Whatever the network outputs is converted to velocity, <i>v</i> = <i>a ε</i> − <i>s x</i><sub>0</sub>:</p>
