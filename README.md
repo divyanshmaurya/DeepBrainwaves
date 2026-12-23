@@ -25,12 +25,23 @@ Hypotheses and the analysis plan were written before training on EEG: [HYPOTHESE
 | E7 | How many directions matter inside a band-limited patch? | 3 bands and a white-noise control × 3 patch lengths |
 | E9 | Does clean prediction recover when tokens are wide enough for the signal? Width 256, 512, 768 | 2 more x 3 x 3 |
 | E8 | Can equally optimal velocity predictors produce different samples? | 60 rank, band and step settings with exact leakage bounds |
+| E10 | Do patch covariance and token width alone predict the measured losses? | no extra training; added after seeing E1-E9 |
 
 Within each training comparison, the targets share one loss (v-loss), network, optimiser, noise range,
 batches and starting noise. Only the meaning of the network output changes. E5 uses the same loss and noise
 schedule. [Target conversions](eegdiff/diffusion.py)
 
 ## Results
+
+Report: [report/report.pdf](report/report.pdf). All numbers: [results/summary.md](results/summary.md).
+
+**Which target is best depends on whether its output fits through the token width.** At patch 32 and width 256, clean
+prediction leaks least but loses in-band signal at 4-40 Hz, and noise prediction fails. At width 768, more than the 704
+numbers in a patch, noise prediction recovers and velocity is best (0.2 % of its energy outside the band, against 5.6 %
+for clean prediction). A calculation from the patch covariance and the width alone (E10) matches these losses closely.
+Result files are rounded to six digits and keep example trials only for a few runs.
+
+![Measured and predicted losses](figures/e10_width_theory.png)
 
 **E5 synthetic denoising.** At predictor rank 128, clean prediction reaches Bayes risk in the
 42-dimensional 8–13 Hz subspace. Velocity has lower excess v-loss in the 290-dimensional 4–40 Hz
@@ -73,7 +84,8 @@ python scripts/run_toy.py --steps 5000        # E0, CPU
 python scripts/run_rank_ablation.py          # E5, CPU, no data download
 python scripts/run_gaussian_followups.py     # E6–E7, CPU, no data download
 python scripts/run_projector_ablation.py     # E8, CPU, no data download
-python scripts/train.py --exp e1 e2 e3 e9     # E1-E4 and E9, one GPU; finished runs are skipped
+python scripts/train.py --exp e1 e2 e3 e9     # E1-E4 and E9, 5.6 h of runs, 1.5 h in 4 processes on an A100; finished runs are skipped
+python scripts/run_width_theory.py    # E10, CPU, needs the data and the finished runs
 python scripts/make_figures.py        # figures/ and results/summary.md from the saved results
 ```
 
@@ -109,5 +121,5 @@ Training steps, parameter counts, device and run time are stored in every result
 ## Credits
 
 - **Method:** Li & He, 2025. No code from the authors was used.
-- **Coding LLMs:** Claude (Anthropic) helped write the core library, E0-E4, E9 and the report. Codex (OpenAI) helped
+- **Coding LLMs:** Claude (Anthropic) helped write the core library, E0-E4, E9, E10 and the report. Codex (OpenAI) helped
   write the theory experiments E5-E8. The authors are responsible for the code and results.

@@ -28,7 +28,7 @@ velocity (v), and does the advantage depend on how small that part is?
 
 ## Changes after seeing results
 
-None yet.
+See the outcomes at the end. E10 was added after E1-E9.
 
 ## E5 follow-up: rank-limited Gaussian denoising
 
@@ -119,3 +119,18 @@ optimal rank-limited velocity predictor is used at each time.
   is limited by whether the *signal* fits through the token width. It should improve sharply when the width rises
   from 256 to 512 and 768 at 4-40 Hz, and do well at width 256 when the signal fits (8-13 Hz, patch 16, patch 4).
   Noise needs all 704 numbers, so eps should gain less at 512 than at 768.
+
+## Outcomes (test subjects, 50 steps, 3 seeds)
+
+| | Outcome |
+|---|---|
+| H0 | Supported. |
+| H1 | Partly. The gap between velocity and clean grows with patch length, but the order x < v < eps holds only at patch 32. At patch 4 velocity leaks ten times less than clean. |
+| H2 | Supported for leaked energy per dimension (v - x: 0.34, 0.56, 0.67; eps far above both). The sharper form failed: at 8-13 Hz clean has the lower loss and leak, but velocity has a slightly lower spectral distance. |
+| H3 | Supported. With the U-Net clean and velocity leak the same (1.3 %) and noise 5 %. |
+| H4 | Not supported. At 5 steps the in-band error of clean prediction is worse than that of velocity in both patch-32 models. |
+| H9 | Supported. Clean prediction's loss falls from 2.83 to 0.71 at width 512; noise prediction needs 768. Not foreseen: velocity is then clearly best. |
+
+**E10, added after seeing E1-E9.** The noise losses at patch 16 / width 256 and patch 32 / width 512 were almost equal, and
+both have 73 % of the numbers they need. E10 computes the smallest possible extra loss from the patch covariance and the width.
+It has no parameter fitted to the models, but it was derived after seeing the results, so it is an explanation and not a test.

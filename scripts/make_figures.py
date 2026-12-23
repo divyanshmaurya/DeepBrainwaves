@@ -244,6 +244,55 @@ def fig_sweep(runs, refs, name, xs, key, xlabel, first):
     save(fig, name)
 
 
+def fig_overview(runs, refs):
+    """Leak and in-band spectral distance against patch length, band and token width, in one figure."""
+    sweeps = [("patch length (width 256)", (4, 16, 32), lambda x: (f"patch{x}", "4-40")),
+              ("band in Hz (patch 32, width 256)", ("4-40", "8-30", "8-13"), lambda x: ("patch32", x)),
+              ("token width (patch 32)", (256, 512, 768), lambda x: ("patch32" if x == 256 else f"patch32w{x}", "4-40"))]
+    fig, axes = plt.subplots(2, 3, figsize=(7.4, 4.0), sharey="row")
+    for col, (xlabel, xs, key) in enumerate(sweeps):
+        for row, m in enumerate(("leak", "spectral")):
+            lines(axes[row, col], xs, lambda x, t: values(runs, *key(x), t, m), log=True)
+        axes[1, col].plot(range(3), [refs[key(x)[1]]["metrics"]["spectral"] for x in xs], color=INK2, lw=1, ls="--")
+        axes[1, col].set_xlabel(xlabel)
+    axes[0, 0].set_ylabel("leak per out-of-\nband dimension")
+    axes[1, 0].set_ylabel("spectral distance\nin band")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.05))
+    fig.tight_layout()
+    save(fig, "overview")
+
+
+def fig_width_theory():
+    """Measured validation loss against the loss predicted from patch covariance and token width."""
+    path = RESULTS / "e10_width_theory.csv"
+    if not path.exists():
+        return
+    rows = [{**r, "p": float(r["predicted_excess"]), "m": float(r["measured_loss"])} for r in csv.DictReader(open(path))]
+    base = {b: min(r["m"] - r["p"] for r in rows if r["band"] == b) for b in {r["band"] for r in rows}}
+    configs = list(dict.fromkeys((r["arch"], r["band"]) for r in rows))
+    fig, ax = plt.subplots(figsize=(7.4, 2.7))
+    for i, c in enumerate(configs):
+        for r in (r for r in rows if (r["arch"], r["band"]) == c):
+            x, t = i + {"x": -0.22, "eps": 0, "v": 0.22}[r["target"]], r["target"]
+            ax.plot([x - 0.09, x + 0.09], [base[c[1]] + r["p"]] * 2, color=INK, lw=1.8, zorder=2,
+                    label="predicted" if i == 0 and t == "v" else None)
+            ax.plot(x, r["m"], color=COLOR[t], marker=MARK[t], ms=6.5, mec="white", mew=0.8, ls="", zorder=3,
+                    label=NAME[t] if i == 0 else None)
+        r = next(r for r in rows if (r["arch"], r["band"]) == c)
+        ax.text(i, 0.057, f"signal {r['directions_99']}\nnoise {r['numbers_per_patch']}\nwidth {r['width']}", ha="center",
+                va="bottom", fontsize=7, color=INK2)
+    for i in (4.5, 5.5):
+        ax.axvline(i, color=GRID, lw=1)
+    ax.set_xticks(range(len(configs)), [f"{b} Hz\npatch {a.split('w')[0][5:]}" for a, b in configs])
+    ax.set(yscale="log", ylabel="validation v-loss", ylim=(0.055, 13))
+    ax.grid(axis="x", visible=False)
+    h, l = ax.get_legend_handles_labels()
+    order = [l.index(n) for n in (*NAME.values(), "predicted")]
+    fig.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.06))
+    fig.tight_layout()
+    save(fig, "e10_width_theory")
+
+
 def fig_steps(runs):
     if not runs:
         return
@@ -347,6 +396,8 @@ if __name__ == "__main__":
     fig_sweep(runs, refs, "e3_architecture", ("patch32", "unet"), lambda a: (a, "4-40"), "architecture", "oob")
     fig_sweep(runs, refs, "e9_width", (256, 512, 768), lambda w: ("patch32" + (f"w{w}" if w > 256 else ""), "4-40"),
               "token width", "oob")
+    fig_overview(runs, refs)
+    fig_width_theory()
     fig_steps(runs)
     fig_curves(runs)
     fig_spectra(runs, refs)
