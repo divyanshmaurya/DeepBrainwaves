@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Clean, noise or velocity? Prediction targets for diffusion models of band-limited EEG</title>
+<html lang="en"><head><meta charset="utf-8"><title>DeepBrainwaves: Training Diffusion Models on Brain-Computer Interface Signals</title>
 <style>
 /* IEEE conference layout: US Letter, two 3.5 in columns, 10 pt Times */
 @page { size: letter; margin: 0.75in 0.625in 1in; }
@@ -35,16 +35,16 @@ code { font-size: 8.5pt; overflow-wrap: anywhere; }
 .refs li::before { content: "[" counter(r) "]"; display: inline-block; width: 20pt; text-indent: 0; }
 a { color: inherit; text-decoration: none; }
 </style></head><body>
-<h1>Clean, Noise or Velocity? Prediction Targets for Diffusion Models of Band-Limited EEG</h1>
+<h1>DeepBrainwaves: Training Diffusion Models on Brain-Computer Interface Signals</h1>
 <div class="authors"><div><b>Divyansh Maurya</b><br><i>New York University</i><br>NetID: dm6602</div><div><b>Akarsh Malik</b><br><i>New York University</i><br>NetID: am15764</div></div>
-<p class="code">Deep Learning, Project 3, Fall 2026 &nbsp;|&nbsp; Code: <a href="https://github.com/divyanshmaurya/eeg-diffusion-targets">https://github.com/divyanshmaurya/eeg-diffusion-targets</a></p>
+<p class="code">Deep Learning, Project 3, Fall 2026 &nbsp;|&nbsp; Code: <a href="https://github.com/divyanshmaurya/DeepBrainwaves">https://github.com/divyanshmaurya/DeepBrainwaves</a></p>
 <div class="cols">
 <p class="abs"><i>Abstract</i>—Recent work argues that diffusion models should predict the clean signal, because data fill few dimensions of signal space and noise fills all of them.
-We test this on EEG, where a band-pass filter fixes the dimension of the data exactly. Across 72 training runs that differ in patch length, frequency band, network width
+We test this on EEG from a brain-computer interface (BCI) dataset, where a band-pass filter fixes the dimension of the data exactly. Across 72 training runs that differ in patch length, frequency band, network width
 and architecture, no target is always best. What matters is whether the quantity a target needs fits through the network's tokens. With narrow tokens, clean prediction leaks least outside the band but loses
 real signal at 4–40 Hz, and noise prediction fails. With tokens wider than a patch, noise prediction recovers and velocity is best. A calculation from the
 covariance of the data and the token width, with one fitted constant per band, closely matches the measured losses.</p>
-<p class="terms"><i>Index Terms</i>—diffusion models, prediction target, electroencephalography, generative models, representation bottleneck</p>
+<p class="terms"><i>Index Terms</i>—brain-computer interfaces, diffusion models, prediction target, electroencephalography, generative models, representation bottleneck</p>
 <h2>I. Introduction</h2>
 <p>A diffusion model learns to undo noise. Its network can be asked for the clean signal (<i>x</i>), for the noise that was
 added (<i>ε</i>), or for a mix of the two called velocity (<i>v</i>). Given the noisy input, each answer determines the other two,
@@ -79,7 +79,7 @@ Whatever the network outputs is converted to velocity, <i>v</i> = <i>a ε</i> �
 exact and no clipping favours a target. Network, optimiser, batches, noise levels and starting noise for sampling are identical across targets.
 Samples come from deterministic DDIM [8] without guidance.</p>
 <h3>B. Data</h3>
-<p>We use the PhysioNet Motor Movement/Imagery dataset [9], [10]: trials in which people open and close, or imagine opening and closing, the left or right fist.
+<p>We use the PhysioNet Motor Movement/Imagery dataset [9], [10], a standard BCI benchmark: trials in which people open and close, or imagine opening and closing, the left or right fist.
 We keep 22 channels and 4 s after the cue at 128 Hz, so a trial is 22 × 512. Dropping subjects not recorded at 160 Hz and trials
 above 10 standard deviations leaves 8,917 trials from 106 people. <b>People, not trials, are split</b> into training (74 people, 6,238 trials),
 validation (16; 1,334) and test (16; 1,345). An FFT mask makes each trial exactly band-limited. Each person's trials are then whitened across

@@ -1,6 +1,8 @@
-# Clean, noise or velocity? Prediction targets for diffusion models of band-limited EEG
+# DeepBrainwaves: Training Diffusion Models on Brain-Computer Interface Signals
 
 Deep Learning Project 3, Fall 2026. Team: Divyansh Maurya (dm6602) and Akarsh Malik (am15764).
+
+**Clean signal, noise or velocity: what should a diffusion model of brain-computer interface (BCI) EEG predict?**
 
 A diffusion network can be asked to output the clean signal (x), the noise (eps), or a mix of both, the
 velocity (v). [Li & He, "Back to Basics" (CVPR 2026)](https://arxiv.org/abs/2511.13720) argue that x is the
