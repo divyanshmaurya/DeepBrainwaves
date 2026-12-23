@@ -108,11 +108,20 @@ exponential moving average of 0.999, and seeds 0, 1 and 2.</p>
 <text x="168" y="113" font-size="7.5">P = 32, w = 256: the output holds 704 numbers, but only 256 pass through.</text>
 <text x="168" y="124" font-size="7.5"><tspan fill="#257de0" font-weight="bold">x</tspan> needs about 407 (4–40 Hz) or 112 (8–13 Hz); <tspan fill="#f47230" font-weight="bold">ε</tspan> needs all 704.</text>
 </svg><figcaption>Fig. 1. The patch transformer. Every output must pass through tokens of width <i>w</i>. With long patches a token is narrower than the patch, so what the chosen target needs may not fit.</figcaption></figure>
+<div class="tab"><p class="cap">TABLE I<br><span>Settings Shared by All Three Targets</span></p><table>
+<tr><th>Item</th><th>Setting</th></tr>
+<tr><td>Transformer</td><td>6 blocks, 4 heads, width 256, 512 or 768</td></tr>
+<tr><td>Parameters</td><td>7.4–7.7 M (width 256), 30.1 M (512), 67.2 M (768)</td></tr>
+<tr><td>U-Net</td><td>base width 48, multipliers 1-2-4, 4.3 M parameters</td></tr>
+<tr><td>Optimiser</td><td>AdamW, rate 3·10<sup>−4</sup>, decay 0.01, 500 warm-up steps</td></tr>
+<tr><td>Training</td><td>batch 128, gradient norm clipped at 1.0</td></tr>
+<tr><td>Averaging</td><td>exponential moving average, 0.999</td></tr>
+<tr><td>Sampling</td><td>DDIM with 5, 10, 25 and 50 steps, 1,000 trials</td></tr></table></div>
 <h3>D. Metrics</h3>
 <p>The <b>primary metric</b> is the share of generated energy outside the band, which is zero for real trials. White noise would score 43% at 4–40 Hz and 92% at 8–13 Hz, so
 comparisons between bands use leaked energy per out-of-band dimension. All other metrics are computed <i>after</i> removing the leaked energy, so
-they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins) and
+they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins, so 0.1 means that power is off by about 10%) and
 <b>detectability</b> (accuracy of a linear classifier separating generated from real training-subject trials; 0.5 is ideal). <b>Decoding accuracy</b>, used for the longer runs, trains a standard left/right-fist decoder (common spatial patterns [13] and linear discriminant analysis, 8–30 Hz) on generated trials and tests it on real test subjects. We also
 track the left–right difference between electrodes C3 and C4, and the distance to the nearest training trial as a check for copying. Each run generates 1,000 trials.</p>
-<p>We wrote the hypotheses and metrics down before the EEG runs and logged later changes (<code>HYPOTHESES.md</code>). With three seeds we
+<p>We wrote the hypotheses and metrics down before the EEG runs and logged later changes (<code>HYPOTHESES.md</code>). All settings are the same for every target (Table I). We did not tune any target separately. The losses we report are from the validation subjects, and the sample metrics are from the test subjects. With three seeds we
 call a difference clear only if the seed ranges do not overlap.</p>

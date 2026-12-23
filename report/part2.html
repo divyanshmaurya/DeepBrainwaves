@@ -9,20 +9,21 @@ Only clean prediction survives at <i>D</i> = 512. Noise samples at 512 fall most
 <h3>B. What a rank limit predicts (E5–E8)</h3>
 <p>Before turning to EEG we ask what limited width alone should do. Take Gaussian signals that fill <i>k</i> of 512 dimensions, with <i>k</i> = 42, 178 and 290 as in our
 bands, and let the network be the best linear map of rank <i>r</i> at each noise level. The Eckart–Young theorem then gives the exact extra v-loss caused by the
-rank limit, and DDIM can be followed exactly because Gaussians stay Gaussian. Three results matter for EEG.</p>
-<div class="tab"><p class="cap">TABLE I<br><span>Gaussian Theory at Rank 128</span></p><table>
+rank limit, and DDIM can be followed exactly because Gaussians stay Gaussian. Fig. 3 and Table II show the results. Three of them matter for EEG.</p>
+<div class="tab"><p class="cap">TABLE II<br><span>Gaussian Theory at Rank 128</span></p><table>
 <tr><th rowspan="2">Band (dim.)</th><th colspan="2" class="g">Extra loss</th><th colspan="2" class="g">Raw error</th><th colspan="2" class="g">In-band error</th></tr>
 <tr><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th></tr>
 <tr><td>8–13 Hz (42)</td><td class="n"><b>0</b></td><td class="n">0.334</td><td class="n"><b>0.0005</b></td><td class="n">7.772</td><td class="n">0.0005</td><td class="n">0.0005</td></tr>
 <tr><td>8–30 Hz (178)</td><td class="n">1.225</td><td class="n"><b>0.201</b></td><td class="n"><b>0.281</b></td><td class="n">1.105</td><td class="n">0.281</td><td class="n"><b>0.0005</b></td></tr>
 <tr><td>4–40 Hz (290)</td><td class="n">3.970</td><td class="n"><b>0.092</b></td><td class="n">0.559</td><td class="n"><b>0.310</b></td><td class="n">0.559</td><td class="n"><b>0.0005</b></td></tr></table>
 <p class="note">Unit in-band variance. Extra v-loss over the best possible predictor; sample error is the squared Wasserstein distance over signal energy after 50 steps, before and after removing out-of-band energy. Bold: better of the two.</p></div>
+<figure><img src="../figures/theory_column.png"><figcaption>Fig. 3. Gaussian theory with unit in-band variance. Top: extra loss against rank in the narrowest and widest band. Bottom: two rank-128 velocity predictors with equal loss at every noise level. One always corrects the same out-of-band directions, the other varies them.</figcaption></figure>
 <ul><li><b>Clean prediction is not always the safe choice.</b> It is perfect when the signal fits in the rank (42 &lt; 128). When it does not fit, clean prediction drops part of the signal, and velocity can win.
-Noise prediction needs the full rank and is worst throughout.</li>
+Noise prediction needs the full rank and is worst throughout. With unit in-band variance the best velocity output is zero inside the band, so velocity needs only the 512 − <i>k</i> directions outside it. That is why it gains as the band widens, while clean prediction loses.</li>
 <li><b>The two targets fail differently.</b> Clean prediction never leaks but loses signal inside the band. Velocity keeps the in-band signal and leaks outside it. A single quality score can hide this,
 which is why we measure the two parts separately.</li>
 <li><b>Equal loss does not mean equal samples.</b> At 4–40 Hz, two velocity predictors with exactly the same loss at every noise level differ 382-fold in leaked energy after 50 DDIM steps,
-depending on which directions they correct at which step. Training loss alone therefore cannot rank the targets. The proof is in the repository (<code>results/e8_projector_ablation.md</code>).</li></ul>
+depending on which directions they correct at which step. A predictor of limited rank can remove noise from only some out-of-band directions at a time. If it always picks the same ones, the noise in the others survives to the end. If it changes them between steps, every direction is cleaned at some point. We prove that these two cases are the worst and the best possible at 4–40 Hz. With fixed directions, more sampling steps even increase the total error. Training loss alone therefore cannot rank the targets. The proof is in the repository (<code>results/e8_projector_ablation.md</code>).</li></ul>
 <p>The transformer sees patches, not whole trials. In a 32-sample patch, 99% of the energy of band-limited white noise lies in 6 temporal directions at 8–13 Hz, 14 at 8–30 Hz and 20 at 4–40 Hz (E7). With 22 whitened
 channels, a token must carry about 132, 308 and 440 numbers for the clean signal, against a width of 256. The noise always needs all 704. This gives a sharp prediction for the EEG models: at patch 32 and width 256, clean prediction should do well
 at 8–13 Hz, lose signal at 4–40 Hz, and recover when the network is widened.</p>

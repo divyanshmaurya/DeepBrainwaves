@@ -323,6 +323,71 @@ def fig_long(long):
     save(fig, "e11_long_training")
 
 
+def fig_theory_column():
+    """Column-width summary of E5 (loss against rank) and E8 (equal loss, different samples)."""
+    rank_rows, proj = read_csv("e5_rank_ablation"), [r for r in read_csv("e8_projector_ablation") if int(r["rank"]) == 128]
+    if not rank_rows or not proj:
+        return
+    fig, axes = plt.subplots(2, 2, figsize=(3.7, 3.7))
+    for ax, band in zip(axes[0], ("8-13", "4-40")):
+        for t in TARGETS:
+            pts = sorted((int(r["rank"]), float(r["excess_v_loss"])) for r in rank_rows
+                         if (r["scale"], r["band"], r["target"]) == ("unit_in_band", band, t))
+            ax.plot(*zip(*pts), color=COLOR[t], marker=MARK[t], lw=1.5, ms=4, mec="white", mew=0.4, label=NAME[t])
+        ax.set_yscale("symlog", linthresh=0.01)
+        ax.set(title=f"{band} Hz", xlabel="rank", xticks=[128, 256, 384, 512], ylim=(-0.004, 25), yticks=[0, 0.01, 0.1, 1, 10])
+        ax.tick_params(labelsize=7.5)
+    axes[0, 0].set_ylabel("extra v-loss")
+    styles = (("fixed", "same directions", "#6c4b9b", "o"), ("balanced", "varied directions", "#147d77", "D"))
+    for key, label, color, mark in styles:
+        rows = {r["band"]: r for r in proj if int(r["steps"]) == 50}
+        axes[1, 0].plot(ORDERED_BANDS, [float(rows[b][f"oob_{key}"]) for b in ORDERED_BANDS], color=color, marker=mark, lw=1.5, ms=4, label=label)
+        wide = sorted((r for r in proj if r["band"] == "4-40"), key=lambda r: int(r["steps"]))
+        axes[1, 1].plot([int(r["steps"]) for r in wide], [float(r[f"w2_sq_{key}"]) for r in wide], color=color, marker=mark, lw=1.5, ms=4)
+    axes[1, 0].set(yscale="log", xlabel="band (Hz)", ylabel="leaked energy")
+    axes[1, 1].set(xlabel="sampling steps", ylim=(0, None), title="total error, 4-40 Hz")
+    axes[1, 0].set_title("leakage, 50 steps")
+    for ax in axes[1]:
+        ax.tick_params(labelsize=7.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.95), h_pad=2.4)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3, fontsize=7.5, handlelength=1.4, columnspacing=1)
+    y = axes[1, 0].get_position().y1
+    fig.legend(*axes[1, 0].get_legend_handles_labels(), loc="lower center", ncol=2, fontsize=7.5, handlelength=1.4,
+               bbox_to_anchor=(0.5, y + 0.045))
+    save(fig, "theory_column")
+
+
+def fig_steps_column(runs):
+    """E4 at column width: spectral distance against sampling steps for narrow and wide tokens."""
+    fig, axes = plt.subplots(1, 2, figsize=(3.7, 2.0), sharey=True)
+    for ax, arch, w in zip(axes, ("patch32", "patch32w768"), (256, 768)):
+        lines(ax, (5, 10, 25, 50), lambda n, t: values(runs, arch, "4-40", t, "spectral", n), log=True)
+        ax.set(title=f"width {w}", xlabel="sampling steps")
+    axes[0].set_ylabel("spectral distance")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, fontsize=7.5, handlelength=1.4, columnspacing=1)
+    save(fig, "steps_column")
+
+
+def fig_spectra_long(runs, long, refs):
+    """Spectra of the width-768 models after 5,000 and 20,000 steps (mean of seeds)."""
+    fig, axes = plt.subplots(1, 2, figsize=(3.7, 2.2), sharey=True)
+    for ax, src, title in zip(axes, (runs, long), ("5,000 steps", "20,000 steps")):
+        ax.axvspan(*BANDS["4-40"], color=GRID, alpha=0.6, lw=0)
+        real = np.array(refs["4-40"]["psd"])
+        real[(FREQS < 4) | (FREQS > 40)] = np.nan
+        ax.plot(FREQS, real, color=INK, lw=1.8, label="real")
+        for t in TARGETS:
+            p = [r["psd"] for (a, b, tt, _), r in src.items() if (a, b, tt) == ("patch32w768", "4-40", t)]
+            ax.plot(FREQS[1:], np.mean(p, 0)[1:], color=COLOR[t], lw=1.1, label=NAME[t])
+        ax.set(title=title, xlabel="frequency (Hz)", yscale="log")
+        ax.grid(axis="x", visible=False)
+    axes[0].set_ylabel("mean power")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=4, fontsize=7.5, handlelength=1.2, columnspacing=0.9)
+    save(fig, "spectra_long")
+
+
 def fig_steps(runs):
     if not runs:
         return
@@ -426,6 +491,8 @@ if __name__ == "__main__":
     fig_overview(runs, refs)
     fig_width_theory()
     fig_steps(runs)
+    fig_steps_column(runs)
+    fig_theory_column()
     fig_curves(runs)
     fig_spectra(runs, refs)
     fig_waves(runs, refs)
@@ -433,4 +500,5 @@ if __name__ == "__main__":
     long, long_refs = load("long")
     if long:
         fig_long(long)
+        fig_spectra_long(runs, long, refs)
         table(long, long_refs, "summary_long", "E11-E12: 20,000 training steps, test subjects, 50 sampling steps")

@@ -1,7 +1,7 @@
 <h2>VI. Conclusion</h2>
 <p>For diffusion models of brain-computer interface EEG, the prediction target should be chosen together with the patch length and the token width. Noise prediction needs tokens at least as wide as a patch. Clean prediction
 needs only room for the signal, and it loses real signal when that room is missing. In our longer runs these limits remained after four times more training. With enough width all three targets work, and velocity learns fastest and leaks least. Because band-limited EEG has a known dimension, these limits can be calculated from the data before any
-model is trained. The remaining gap to real EEG is large, and closing it is the main open problem.</p>
+model is trained. The remaining gap to real EEG is large, and closing it is the main open problem. Useful next steps are a second dataset, separate tuning for each target, early stopping for the wide models, and a target that changes with the noise level.</p>
 <h2>Contributions and Acknowledgments</h2>
 <p><b>Divyansh Maurya:</b> topic and direction, EEG data pipeline, diffusion models and metrics, toy reproduction (E0), EEG experiments (E1–E4, E9, E11), width calculation (E10), decoding test (E12).</p>
 <p><b>Akarsh Malik:</b> rank-limit theory (E5), its effect on sampling (E6), patch geometry (E7), equal-loss proof and experiments (E8).</p>

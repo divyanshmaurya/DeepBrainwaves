@@ -108,13 +108,22 @@ exponential moving average of 0.999, and seeds 0, 1 and 2.</p>
 <text x="168" y="113" font-size="7.5">P = 32, w = 256: the output holds 704 numbers, but only 256 pass through.</text>
 <text x="168" y="124" font-size="7.5"><tspan fill="#257de0" font-weight="bold">x</tspan> needs about 407 (4–40 Hz) or 112 (8–13 Hz); <tspan fill="#f47230" font-weight="bold">ε</tspan> needs all 704.</text>
 </svg><figcaption>Fig. 1. The patch transformer. Every output must pass through tokens of width <i>w</i>. With long patches a token is narrower than the patch, so what the chosen target needs may not fit.</figcaption></figure>
+<div class="tab"><p class="cap">TABLE I<br><span>Settings Shared by All Three Targets</span></p><table>
+<tr><th>Item</th><th>Setting</th></tr>
+<tr><td>Transformer</td><td>6 blocks, 4 heads, width 256, 512 or 768</td></tr>
+<tr><td>Parameters</td><td>7.4–7.7 M (width 256), 30.1 M (512), 67.2 M (768)</td></tr>
+<tr><td>U-Net</td><td>base width 48, multipliers 1-2-4, 4.3 M parameters</td></tr>
+<tr><td>Optimiser</td><td>AdamW, rate 3·10<sup>−4</sup>, decay 0.01, 500 warm-up steps</td></tr>
+<tr><td>Training</td><td>batch 128, gradient norm clipped at 1.0</td></tr>
+<tr><td>Averaging</td><td>exponential moving average, 0.999</td></tr>
+<tr><td>Sampling</td><td>DDIM with 5, 10, 25 and 50 steps, 1,000 trials</td></tr></table></div>
 <h3>D. Metrics</h3>
 <p>The <b>primary metric</b> is the share of generated energy outside the band, which is zero for real trials. White noise would score 43% at 4–40 Hz and 92% at 8–13 Hz, so
 comparisons between bands use leaked energy per out-of-band dimension. All other metrics are computed <i>after</i> removing the leaked energy, so
-they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins) and
+they ask a separate question: is the in-band part right? They are the <b>spectral distance</b> (mean absolute log power ratio to test trials over channels and 1 Hz bins, so 0.1 means that power is off by about 10%) and
 <b>detectability</b> (accuracy of a linear classifier separating generated from real training-subject trials; 0.5 is ideal). <b>Decoding accuracy</b>, used for the longer runs, trains a standard left/right-fist decoder (common spatial patterns [13] and linear discriminant analysis, 8–30 Hz) on generated trials and tests it on real test subjects. We also
 track the left–right difference between electrodes C3 and C4, and the distance to the nearest training trial as a check for copying. Each run generates 1,000 trials.</p>
-<p>We wrote the hypotheses and metrics down before the EEG runs and logged later changes (<code>HYPOTHESES.md</code>). With three seeds we
+<p>We wrote the hypotheses and metrics down before the EEG runs and logged later changes (<code>HYPOTHESES.md</code>). All settings are the same for every target (Table I). We did not tune any target separately. The losses we report are from the validation subjects, and the sample metrics are from the test subjects. With three seeds we
 call a difference clear only if the seed ranges do not overlap.</p>
 <h2>IV. Results</h2>
 <h3>A. The toy result reproduces (E0)</h3>
@@ -127,24 +136,25 @@ Only clean prediction survives at <i>D</i> = 512. Noise samples at 512 fall most
 <h3>B. What a rank limit predicts (E5–E8)</h3>
 <p>Before turning to EEG we ask what limited width alone should do. Take Gaussian signals that fill <i>k</i> of 512 dimensions, with <i>k</i> = 42, 178 and 290 as in our
 bands, and let the network be the best linear map of rank <i>r</i> at each noise level. The Eckart–Young theorem then gives the exact extra v-loss caused by the
-rank limit, and DDIM can be followed exactly because Gaussians stay Gaussian. Three results matter for EEG.</p>
-<div class="tab"><p class="cap">TABLE I<br><span>Gaussian Theory at Rank 128</span></p><table>
+rank limit, and DDIM can be followed exactly because Gaussians stay Gaussian. Fig. 3 and Table II show the results. Three of them matter for EEG.</p>
+<div class="tab"><p class="cap">TABLE II<br><span>Gaussian Theory at Rank 128</span></p><table>
 <tr><th rowspan="2">Band (dim.)</th><th colspan="2" class="g">Extra loss</th><th colspan="2" class="g">Raw error</th><th colspan="2" class="g">In-band error</th></tr>
 <tr><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th><th class="n">x</th><th class="n">v</th></tr>
 <tr><td>8–13 Hz (42)</td><td class="n"><b>0</b></td><td class="n">0.334</td><td class="n"><b>0.0005</b></td><td class="n">7.772</td><td class="n">0.0005</td><td class="n">0.0005</td></tr>
 <tr><td>8–30 Hz (178)</td><td class="n">1.225</td><td class="n"><b>0.201</b></td><td class="n"><b>0.281</b></td><td class="n">1.105</td><td class="n">0.281</td><td class="n"><b>0.0005</b></td></tr>
 <tr><td>4–40 Hz (290)</td><td class="n">3.970</td><td class="n"><b>0.092</b></td><td class="n">0.559</td><td class="n"><b>0.310</b></td><td class="n">0.559</td><td class="n"><b>0.0005</b></td></tr></table>
 <p class="note">Unit in-band variance. Extra v-loss over the best possible predictor; sample error is the squared Wasserstein distance over signal energy after 50 steps, before and after removing out-of-band energy. Bold: better of the two.</p></div>
+<figure><img src="../figures/theory_column.png"><figcaption>Fig. 3. Gaussian theory with unit in-band variance. Top: extra loss against rank in the narrowest and widest band. Bottom: two rank-128 velocity predictors with equal loss at every noise level. One always corrects the same out-of-band directions, the other varies them.</figcaption></figure>
 <ul><li><b>Clean prediction is not always the safe choice.</b> It is perfect when the signal fits in the rank (42 &lt; 128). When it does not fit, clean prediction drops part of the signal, and velocity can win.
-Noise prediction needs the full rank and is worst throughout.</li>
+Noise prediction needs the full rank and is worst throughout. With unit in-band variance the best velocity output is zero inside the band, so velocity needs only the 512 − <i>k</i> directions outside it. That is why it gains as the band widens, while clean prediction loses.</li>
 <li><b>The two targets fail differently.</b> Clean prediction never leaks but loses signal inside the band. Velocity keeps the in-band signal and leaks outside it. A single quality score can hide this,
 which is why we measure the two parts separately.</li>
 <li><b>Equal loss does not mean equal samples.</b> At 4–40 Hz, two velocity predictors with exactly the same loss at every noise level differ 382-fold in leaked energy after 50 DDIM steps,
-depending on which directions they correct at which step. Training loss alone therefore cannot rank the targets. The proof is in the repository (<code>results/e8_projector_ablation.md</code>).</li></ul>
+depending on which directions they correct at which step. A predictor of limited rank can remove noise from only some out-of-band directions at a time. If it always picks the same ones, the noise in the others survives to the end. If it changes them between steps, every direction is cleaned at some point. We prove that these two cases are the worst and the best possible at 4–40 Hz. With fixed directions, more sampling steps even increase the total error. Training loss alone therefore cannot rank the targets. The proof is in the repository (<code>results/e8_projector_ablation.md</code>).</li></ul>
 <p>The transformer sees patches, not whole trials. In a 32-sample patch, 99% of the energy of band-limited white noise lies in 6 temporal directions at 8–13 Hz, 14 at 8–30 Hz and 20 at 4–40 Hz (E7). With 22 whitened
 channels, a token must carry about 132, 308 and 440 numbers for the clean signal, against a width of 256. The noise always needs all 704. This gives a sharp prediction for the EEG models: at patch 32 and width 256, clean prediction should do well
 at 8–13 Hz, lose signal at 4–40 Hz, and recover when the network is widened.</p>
-<div class="tab wide"><p class="cap">TABLE II<br><span>EEG Results on Test Subjects, 50 Sampling Steps, Mean of Three Seeds ± Half the Seed Range</span></p><table>
+<div class="tab wide"><p class="cap">TABLE III<br><span>EEG Results on Test Subjects, 50 Sampling Steps, Mean of Three Seeds ± Half the Seed Range</span></p><table>
 <tr><th rowspan="2">Model</th><th rowspan="2">Band (Hz)</th><th colspan="3" class="g">Energy outside band (%)</th><th colspan="3" class="g">Spectral distance</th><th colspan="3" class="g">Detectability</th></tr>
 <tr><th class="n">x</th><th class="n">ε</th><th class="n">v</th><th class="n">x</th><th class="n">ε</th><th class="n">v</th><th class="n">x</th><th class="n">ε</th><th class="n">v</th></tr>
 <tr><td>Patch 4, width 256</td><td>4–40</td><td class="n">21.0<span class="pm">±.3</span></td><td class="n">21.1<span class="pm">±.2</span></td><td class="n"><b>2.0</b><span class="pm">±.5</span></td><td class="n">0.33<span class="pm">±.02</span></td><td class="n">0.34<span class="pm">±.03</span></td><td class="n"><b>0.25</b><span class="pm">±.01</span></td><td class="n">0.999<span class="pm">±.000</span></td><td class="n">1.000<span class="pm">±.000</span></td><td class="n">0.998<span class="pm">±.001</span></td></tr>
@@ -156,13 +166,13 @@ at 8–13 Hz, lose signal at 4–40 Hz, and recover when the network is widened.
 <tr><td>Patch 32, width 256</td><td>8–30</td><td class="n"><b>7.7</b><span class="pm">±.5</span></td><td class="n">46.6<span class="pm">±.0</span></td><td class="n">37.0<span class="pm">±1.1</span></td><td class="n">0.36<span class="pm">±.01</span></td><td class="n">5.00<span class="pm">±.00</span></td><td class="n">0.40<span class="pm">±.03</span></td><td class="n"><b>0.987</b><span class="pm">±.004</span></td><td class="n">1.000<span class="pm">±.000</span></td><td class="n">0.994<span class="pm">±.001</span></td></tr>
 <tr><td>Patch 32, width 256</td><td>8–13</td><td class="n"><b>23.2</b><span class="pm">±.1</span></td><td class="n">87.2<span class="pm">±.0</span></td><td class="n">57.4<span class="pm">±.2</span></td><td class="n">0.58<span class="pm">±.01</span></td><td class="n">3.51<span class="pm">±.00</span></td><td class="n"><b>0.54</b><span class="pm">±.01</span></td><td class="n">0.984<span class="pm">±.002</span></td><td class="n">1.000<span class="pm">±.000</span></td><td class="n">0.984<span class="pm">±.001</span></td></tr></table>
 <p class="note">Bold: lowest value, with a seed range that does not overlap the other two. Real validation against real test trials scores 0%, 0.09 (4–40 Hz), 0.06 (8–30 Hz), 0.04 (8–13 Hz) and 0.50.</p></div>
-<figure class="wide"><img src="../figures/overview.png" style="width:5.9in"><figcaption>Fig. 3. Leaked energy per out-of-band dimension (top, relative to the variance of the data) and spectral distance inside the band (bottom) against patch
+<figure class="wide"><img src="../figures/overview.png" style="width:5.9in"><figcaption>Fig. 4. Leaked energy per out-of-band dimension (top, relative to the variance of the data) and spectral distance inside the band (bottom) against patch
 length, band and token width. Lines are means, faint markers are seeds, and dashed lines compare real with real trials.</figcaption></figure>
 <h3>C. EEG: no target wins everywhere (E1–E3)</h3>
 <p><b>Patch length (H1, partly supported).</b> At patch 32 the predicted order holds: clean prediction leaks 6.6%, velocity 19.2% and noise 21.0%. At patch 4 it reverses, with 2.0% for velocity and 21% for the other
-two. The gap between velocity and clean does grow with patch length, as predicted. The share of leaked energy flatters noise prediction: with patches of 16 and 32 its samples have over a hundred times the energy of real EEG (Fig. 6), inside the band as well as
-outside, which is why Fig. 3 shows absolute leakage.</p>
-<p><b>Leaking less is not the same as being better.</b> At patch 32 and 4–40 Hz, clean prediction has the lowest leakage but three times the spectral distance of velocity (0.89 against 0.29). Fig. 6 shows why: its power falls away above about 25 Hz, inside the band.
+two. The gap between velocity and clean does grow with patch length, as predicted. The share of leaked energy flatters noise prediction: with patches of 16 and 32 its samples have over a hundred times the energy of real EEG (Fig. 9), inside the band as well as
+outside, which is why Fig. 4 shows absolute leakage.</p>
+<p><b>Leaking less is not the same as being better.</b> At patch 32 and 4–40 Hz, clean prediction has the lowest leakage but three times the spectral distance of velocity (0.89 against 0.29). Fig. 9 shows why: its power falls away above about 25 Hz, inside the band.
 This is the failure that theory predicts for clean prediction when the signal does not fit.</p>
 <p><b>Band (H2, supported for leakage only).</b> As the band narrows, the leakage gap between velocity and clean grows from 0.34 to 0.56 to 0.67 per dimension. We also expected clean prediction to win on every metric
 at 8–13 Hz, where the signal fits. It does have the lowest loss and leakage there, but velocity has a slightly lower spectral distance (0.54 against 0.58), so this sharper prediction failed.</p>
@@ -170,21 +180,21 @@ at 8–13 Hz, where the signal fits. It does have the lowest loss and leakage th
 reach the output without passing through narrow tokens.</p>
 <h3>D. Token width explains the training losses (E9, E10)</h3>
 <p>E9 repeats patch 32 at 4–40 Hz with wider tokens. We predicted in advance that clean prediction would recover once the signal fits, and that noise prediction would need more than 704 numbers.
-Both happened (Fig. 4). The loss of clean prediction falls from 2.83 to 0.71 at width 512 and then stays there. Noise prediction only falls to 4.07 at width 512, and reaches 0.72 at width 768. What we did not
+Both happened (Fig. 5). The loss of clean prediction falls from 2.83 to 0.71 at width 512 and then stays there. Noise prediction only falls to 4.07 at width 512, and reaches 0.72 at width 768. What we did not
 foresee is that velocity is then clearly best on all three metrics after 5,000 steps, with only 0.2% of its energy outside the band.</p>
-<p>Can this be calculated? The last layer maps a token of width <i>w</i> to a patch, so its output always lies in one fixed subspace of at most <i>w</i> dimensions, whatever the layers before it do. A direction with variance <i>λ</i> in the patch covariance costs the following
-v-loss, averaged over time, if it is left out:</p>
+<p>Can this be calculated? The last layer maps a token of width <i>w</i> to a patch, so its output always lies in one fixed subspace of at most <i>w</i> dimensions, whatever the layers before it do. In the eigenbasis of the patch covariance the best output of each target is a multiple of the noisy input, for example <i>aλ x<sub>t</sub></i>/<i>d</i> for clean prediction. Leaving out a direction with variance <i>λ</i> adds the energy of that output to the error. After conversion to velocity, which divides by <i>s</i>² or <i>a</i>², the cost
+averaged over time is:</p>
 <p class="eq">clean: &nbsp;<i>a</i>²<i>λ</i>² / (<i>s</i>²<i>d</i>), &nbsp;&nbsp; noise: &nbsp;<i>s</i>² / (<i>a</i>²<i>d</i>),<br>velocity: &nbsp;<i>a</i>²<i>s</i>²(1 − <i>λ</i>)² / <i>d</i>, &nbsp;&nbsp; with <i>d</i> = <i>a</i>²<i>λ</i> + <i>s</i>².</p>
-<p class="n">The best network of width <i>w</i> leaves out the cheapest directions. This extends the theory of Section IV-B to the real covariance of the training patches. It treats patches as Gaussian and separately denoised, and nothing in it is fitted to the trained networks
+<p class="n">The best network of width <i>w</i> leaves out the cheapest directions. The formulas show what each target needs. For clean prediction the cost vanishes when <i>λ</i> = 0, so empty directions are free. For noise prediction the cost is largest when <i>λ</i> = 0, so empty directions are the most expensive. For velocity the cost is bounded by <i>a</i>² when <i>λ</i> = 0, with no division by a small number, so its losses stay moderate. This extends the theory of Section IV-B to the real covariance of the training patches. It treats patches as Gaussian and separately denoised, and nothing in it is fitted to the trained networks
 apart from one constant per band, the loss that remains with unlimited width.</p>
-<figure class="wide"><img src="../figures/e10_width_theory.png" style="width:6.2in"><figcaption>Fig. 4. Validation v-loss (markers, mean of three seeds) and the loss calculated from patch covariance and token width (black bars). Under each setting: directions
+<figure class="wide"><img src="../figures/e10_width_theory.png" style="width:6.2in"><figcaption>Fig. 5. Validation v-loss (markers, mean of three seeds) and the loss calculated from patch covariance and token width (black bars). Under each setting: directions
 holding 99% of the energy of the real patches, numbers in a patch, and token width.</figcaption></figure>
 <p>For noise prediction, the calculated extra loss is 7.90 at patch 32 and 3.26 at both patch 16 with width 256 and patch 32 with width 512. The measured losses exceed the 4–40 Hz constant by 8.04, 3.40 and 3.38. Those last two models differ fourfold in
 parameters (7.6 and 30.1 million) but both can carry 73% of a patch, so the ratio matters here and not the size of the network. For clean prediction at patch 32 the calculated 1.71 is too low (measured 2.14), but the order of clean and velocity is right in all three bands.
 We derived this calculation after seeing the results, so it is an explanation and not an independent test. For noise prediction it agrees with the bound in [6].</p>
 <h3>E. Longer training and a decoding test (E11, E12)</h3>
-<p>Are these limits real, or were 5,000 steps too few? We wrote down new predictions and trained the patch 32 models at widths 256 and 768 for 20,000 steps (Table III, Fig. 5).</p>
-<div class="tab wide"><p class="cap">TABLE III<br><span>Patch 32 at 4–40 Hz After 20,000 Steps, Mean of Three Seeds ± Half the Seed Range</span></p><table>
+<p>Are these limits real, or were 5,000 steps too few? We wrote down new predictions and trained the patch 32 models at widths 256 and 768 for 20,000 steps (Table IV, Fig. 6).</p>
+<div class="tab wide"><p class="cap">TABLE IV<br><span>Patch 32 at 4–40 Hz After 20,000 Steps, Mean of Three Seeds ± Half the Seed Range</span></p><table>
 <tr><th rowspan="2">Width</th><th rowspan="2">Target</th><th colspan="2" class="g">Validation loss</th><th rowspan="2" class="n">Energy outside<br>band (%)</th><th rowspan="2" class="n">Spectral<br>distance</th><th rowspan="2" class="n">Detectability</th><th rowspan="2" class="n">Decoding<br>accuracy</th></tr>
 <tr><th class="n">5,000 steps</th><th class="n">20,000 steps</th></tr>
 <tr><td>256</td><td>clean</td><td class="n">2.83</td><td class="n">2.83</td><td class="n"><b>6.04</b><span class="pm">±.11</span></td><td class="n">0.90<span class="pm">±.01</span></td><td class="n">1.000<span class="pm">±.000</span></td><td class="n"><b>0.638</b><span class="pm">±.010</span></td></tr>
@@ -196,22 +206,24 @@ We derived this calculation after seeing the results, so it is an explanation an
 <p class="note">Bold: best value (lowest, or highest for decoding), with a seed range that does not overlap the other two. A decoder trained on 1,000 real trials scores 0.617, and 0.634 on all 6,238.</p></div>
 <p><b>The narrow limits stay.</b> At width 256, four times more training lowers the losses by less than 1%. They stay above the calculated floors of 8.60 for noise and 2.41 for clean prediction, as we predicted.
 Clean prediction still leaks least, and velocity still has the lowest spectral distance.</p>
-<p><b>The wide ranking changes.</b> At width 768 we expected velocity to stay best on all three metrics. It still has the lowest leakage and spectral distance, but noise prediction is now hardest to tell from real EEG (0.862 against 0.910). All targets now leak less than 1%, so the 5.6% of clean prediction in Table II was
-incomplete training. Longer training also has a cost. The validation loss of clean prediction is lowest near 8,000 steps (0.70) and then rises to 0.73 while its training loss keeps falling, which is overfitting. The spectral distance of all three targets is worse than at 5,000 steps.</p>
-<figure><img src="../figures/e11_long_training.png"><figcaption>Fig. 5. Validation loss during longer training (mean of three seeds, thin lines are seeds). Dashed: loss calculated from the token width. Dotted: 5,000 steps, the length of all other runs. Note the different scales.</figcaption></figure>
+<p><b>The wide ranking changes.</b> At width 768 we expected velocity to stay best on all three metrics. It still has the lowest leakage and spectral distance, but noise prediction is now hardest to tell from real EEG (0.862 against 0.910). All targets now leak less than 1%, so the 5.6% of clean prediction in Table III was
+incomplete training. Longer training also has a cost. The validation loss of clean prediction is lowest near 8,000 steps (0.70) and then rises to 0.73 while its training loss keeps falling, which is overfitting. The spectral distance of all three targets is worse than at 5,000 steps. Fig. 7 shows why. The longer runs learn a sharp band edge, and the energy outside falls by a factor of about 15 to 90. Inside the band, however, their samples hold only 69% (clean), 82% (noise) and 81% (velocity) of the real power, compared with 75%, 108% and 99% after 5,000 steps.</p>
 <p><b>Decoding.</b> Decoders trained on generated trials and tested on real people reach 0.61 to 0.64, about the same as with real training trials. The exception is noise prediction at width 256, at chance (0.505). We expected velocity at width 768 to be best, but the
 three wide models are equal within the noise of this test (about 0.03). Clean prediction at width 256 decodes well despite its wrong spectrum, probably because it loses mainly fast rhythms that the decoder hardly uses. Decoding shows that the class difference is learned, but it is not a sensitive measure of quality.</p>
+<figure><img src="../figures/e11_long_training.png"><figcaption>Fig. 6. Validation loss during longer training (mean of three seeds, thin lines are seeds). Dashed: loss calculated from the token width. Dotted: 5,000 steps, the length of all other runs. Note the different scales.</figcaption></figure>
+<figure><img src="../figures/spectra_long.png"><figcaption>Fig. 7. Mean power spectra at width 768 after 5,000 and 20,000 steps (mean of three seeds). Grey marks the band.</figcaption></figure>
 <h3>F. Sampling steps, copying and failure cases (E4)</h3>
 <p><b>Fewer steps (H4, not supported).</b> We expected clean prediction to hold up best with few steps. With 5 steps at patch 32, its spectral distance is 1.64, against 0.66 for velocity. At width 768 the values are 1.10 and 0.67, and noise prediction
-is best with 0.37. In both models the leakage of clean prediction and velocity changes by less than one percentage point.</p>
-<p><b>Failure cases.</b> All are from 5,000 steps. (i) Noise prediction with narrow tokens produces large broadband noise (Fig. 7). An error in <i>ε̂</i> is divided by <i>a</i>, which is 0.05 at the first sampling step, so errors there are amplified up to 20 times. (ii) Clean prediction loses fast rhythms when tokens are narrow.
+is best with 0.37 (Fig. 8). It reaches its best value, 0.12, with only 10 steps and then gets slightly worse, while the other two keep improving up to 50 steps. With narrow tokens more steps do not help noise prediction at all, because its error comes from the network and not from the sampler. In both models the leakage of clean prediction and velocity changes by less than one percentage point.</p>
+<figure><img src="../figures/steps_column.png"><figcaption>Fig. 8. Spectral distance against the number of sampling steps for narrow and wide tokens after 5,000 training steps.</figcaption></figure>
+<p><b>Failure cases.</b> All are from 5,000 steps. (i) Noise prediction with narrow tokens produces large broadband noise (Fig. 10). An error in <i>ε̂</i> is divided by <i>a</i>, which is 0.05 at the first sampling step, so errors there are amplified up to 20 times. (ii) Clean prediction loses fast rhythms when tokens are narrow.
 (iii) Clean prediction leaks 5.6% at width 768, and about 80% of that lies below 4 Hz, just under the band edge. This one is temporary: after 20,000 steps the leakage is 0.06%.</p>
 <p><b>Realism and copying.</b> The best detectability is 0.915 after 5,000 steps (velocity, width 768) and 0.862 after 20,000 (noise, width 768), far from the ideal 0.5. The distance to the nearest training trial, relative to the same distance for real unseen trials, is between 0.99 and 1.01 in every setting, so we see no sign of copying. The left–right
 difference between C3 and C4 is 0.51 (effect size) in real data. It is near zero for noise prediction when tokens are too narrow, 0.54 for velocity at width 768, and too large for the U-Net (0.58 to 0.78).</p>
-<figure class="wide"><img src="../figures/spectra.png" style="width:5in"><figcaption>Fig. 6. Mean power spectra of generated and real trials for patch 32 and width 256; grey marks the band. Clean prediction loses the upper part of the 4–40 Hz band. Velocity adds a noise floor
+<figure class="wide"><img src="../figures/spectra.png" style="width:5in"><figcaption>Fig. 9. Mean power spectra of generated and real trials for patch 32 and width 256; grey marks the band. Clean prediction loses the upper part of the 4–40 Hz band. Velocity adds a noise floor
 outside every band. Noise prediction is about two orders of magnitude too strong everywhere.</figcaption></figure>
 <h2>V. Discussion</h2>
-<div class="tab"><p class="cap">TABLE IV<br><span>Predictions Written Before the Runs, and Outcomes</span></p><table>
+<div class="tab"><p class="cap">TABLE V<br><span>Predictions Written Before the Runs, and Outcomes</span></p><table>
 <tr><th></th><th>Prediction</th><th>Outcome</th></tr>
 <tr><td>H0</td><td>Toy result of [1] reproduces</td><td>Supported</td></tr>
 <tr><td>H1</td><td>Leakage: x &lt; v &lt; ε; gap grows with patch length</td><td>Partly</td></tr>
@@ -222,12 +234,13 @@ outside every band. Noise prediction is about two orders of magnitude too strong
 <tr><td>H11</td><td>Longer training: limits and order stay</td><td>Width 256 only</td></tr>
 <tr><td>H12</td><td>Decoding: narrow ε at chance, wide v best</td><td>First part only</td></tr>
 </table></div>
-<p><b>Answer.</b> Table IV lists our predictions and their outcomes. The best target does depend on patch length and on how much of the space the data fill, and token width explains much of why. We agree with Li and He [1] that noise prediction fails when a patch holds more numbers than a token, and that
+<p><b>Answer.</b> Table V lists our predictions and their outcomes. The best target does depend on patch length and on how much of the space the data fill, and token width explains much of why. We agree with Li and He [1] that noise prediction fails when a patch holds more numbers than a token, and that
 clean prediction is safer when the data are low-dimensional <i>relative to the width</i>. "Predict the clean signal" is not a general rule, though. Filtered EEG is not very low-dimensional: 407 directions carry 99% of the energy
 of a 32-sample patch at 4–40 Hz. If that does not fit, clean prediction discards real signal. If everything fits, all three targets work. Velocity then learns fastest and leaks least, but its lead shrinks with longer training.</p>
 <p><b>Practical advice.</b> Compare the numbers in a patch, and the directions that carry the signal, with the token width before choosing a target. If the whole patch fits, velocity is a good default, above all when training is short. If only the signal fits, use clean prediction, or velocity followed by a band-pass filter,
 which removes the leakage exactly. Avoid noise prediction with long patches.</p>
-<figure><img src="../figures/example_trials.png" style="width:86%"><figcaption>Fig. 7. Real and generated trials at channel C3 (patch 32, width 256, 4–40 Hz, seed 0, first trial, before removing out-of-band energy). Note the scale for noise prediction.</figcaption></figure>
+<figure><img src="../figures/example_trials.png" style="width:86%"><figcaption>Fig. 10. Real and generated trials at channel C3 (patch 32, width 256, 4–40 Hz, seed 0, first trial, before removing out-of-band energy). Note the scale for noise prediction.</figcaption></figure>
+<p><b>Relation to image results.</b> Li and He [1] report the same pattern for noise prediction on images: it fails with large patches and works with small ones. Our results differ for clean prediction, which can also fail. Their argument assumes that the clean data are low-dimensional. In filtered EEG we can count: at 4–40 Hz and patch 32 the signal needs more numbers (407) than a token of width 256 holds. We therefore see our results as a limit on when their advice applies, and not as a contradiction.</p>
 <p><b>Limitations.</b> We used one dataset and one learning rate for all targets, so a target might gain from its own tuning. Only two settings were trained for 20,000 steps, and there the ranking at width 768 changed. The rankings at patches 4 and 16, in the narrower bands and for the U-Net may also depend on training length. Three seeds are too few for significance tests.
 Widening tokens also adds parameters (7.7 to 67 million); the matching pair in Section IV-D argues against size as the explanation, but only for noise prediction. The U-Net differs from the transformer in more than its skip connections. Our metrics do not show whether samples are
 physiologically valid.</p>
@@ -237,7 +250,7 @@ score compared generated trials with test subjects; a check with real data only 
 <h2>VI. Conclusion</h2>
 <p>For diffusion models of brain-computer interface EEG, the prediction target should be chosen together with the patch length and the token width. Noise prediction needs tokens at least as wide as a patch. Clean prediction
 needs only room for the signal, and it loses real signal when that room is missing. In our longer runs these limits remained after four times more training. With enough width all three targets work, and velocity learns fastest and leaks least. Because band-limited EEG has a known dimension, these limits can be calculated from the data before any
-model is trained. The remaining gap to real EEG is large, and closing it is the main open problem.</p>
+model is trained. The remaining gap to real EEG is large, and closing it is the main open problem. Useful next steps are a second dataset, separate tuning for each target, early stopping for the wide models, and a target that changes with the noise level.</p>
 <h2>Contributions and Acknowledgments</h2>
 <p><b>Divyansh Maurya:</b> topic and direction, EEG data pipeline, diffusion models and metrics, toy reproduction (E0), EEG experiments (E1–E4, E9, E11), width calculation (E10), decoding test (E12).</p>
 <p><b>Akarsh Malik:</b> rank-limit theory (E5), its effect on sampling (E6), patch geometry (E7), equal-loss proof and experiments (E8).</p>
